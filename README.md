@@ -1,6 +1,10 @@
-# ML-DSA Multikey Library _(@digitalbazaar/mldsa-multikey)_
+# ML-DSA Multikey Library _(@interop/mldsa-multikey)_
 
-> Javascript library for generating and working with MldsaMultikey key pairs.
+[![CI](https://github.com/interop-alliance/mldsa-multikey/actions/workflows/ci.yml/badge.svg)](https://github.com/interop-alliance/mldsa-multikey/actions/workflows/ci.yml)
+[![NPM Version](https://img.shields.io/npm/v/@interop/mldsa-multikey.svg)](https://npm.im/@interop/mldsa-multikey)
+
+> TypeScript/JavaScript library for generating and working with MldsaMultikey
+> key pairs.
 
 ## Table of Contents
 
@@ -16,13 +20,16 @@
 
 For use with:
 
-* [`@digitalbazaar/mldsa44-rdfc-2024-cryptosuite`](https://github.com/digitalbazaar/mldsa44-rdfc-2024-cryptosuite) `^1.0.0`
-  crypto suite (with [`jsonld-signatures`](https://github.com/digitalbazaar/jsonld-signatures) `^11.0.0`)
-* [`@digitalbazaar/data-integrity`](https://github.com/digitalbazaar/data-integrity) `^1.0.0`
+- [`@digitalbazaar/mldsa44-rdfc-2024-cryptosuite`](https://github.com/digitalbazaar/mldsa44-rdfc-2024-cryptosuite)
+  `^1.0.0` crypto suite (with
+  [`jsonld-signatures`](https://github.com/digitalbazaar/jsonld-signatures)
+  `^11.0.0`)
+- [`@digitalbazaar/data-integrity`](https://github.com/digitalbazaar/data-integrity)
+  `^1.0.0`
 
 See also (related specs):
 
-* [Verifiable Credential Data Integrity](https://w3c.github.io/vc-data-integrity/)
+- [Verifiable Credential Data Integrity](https://w3c.github.io/vc-data-integrity/)
 
 ## Security
 
@@ -31,25 +38,23 @@ your system will largely depend on your design decisions.
 
 ## Install
 
-This software requires and supports maintained recent versions of Node.js and
-browsers. Updates may remove support for older unmaintained platform versions.
-Please use dependency version lock files and testing to ensure compatibility
-with this software.
+- Node.js 24+ is required.
+- This package is built with [pnpm](https://pnpm.io/).
 
 To install from NPM:
 
-https://www.npmjs.com/package/@digitalbazaar/mldsa-multikey
+https://www.npmjs.com/package/@interop/mldsa-multikey
 
 ```sh
-npm install @digitalbazaar/mldsa-multikey
+npm install @interop/mldsa-multikey
 ```
 
 To install locally (for development):
 
 ```sh
-git clone https://github.com/digitalbazaar/mldsa-multikey.git
+git clone https://github.com/interop-alliance/mldsa-multikey.git
 cd mldsa-multikey
-npm install
+pnpm install
 ```
 
 ## Usage
@@ -58,16 +63,17 @@ npm install
 
 To generate a new public/secret key pair:
 
-* `{number} [nistSecurityLevel]` \[Required\] Desired NIST security level used to generate the key:
-  \[2\].
-* `{string} [id]` \[Optional\] ID for the generated key.
-* `{string} [controller]` \[Optional\] Controller URI or DID to initialize the
-  generated key. (This will be used to generate `id` if it is not explicitly defined.)
+- `{string} [algorithm]` \[Optional\] ML-DSA parameter set used to generate the
+  key: `'ML-DSA-44'` (default), `'ML-DSA-65'` or `'ML-DSA-87'`.
+- `{string} [id]` \[Optional\] ID for the generated key.
+- `{string} [controller]` \[Optional\] Controller URI or DID to initialize the
+  generated key. (This will be used to generate `id` if it is not explicitly
+  defined.)
 
 ```js
-import * as MldsaMultikey from '@digitalbazaar/mldsa-multikey';
+import * as MldsaMultikey from '@interop/mldsa-multikey'
 
-const keyPair = await MldsaMultikey.generate({nistSecurityLevel: 2});
+const keyPair = await MldsaMultikey.generate({ algorithm: 'ML-DSA-44' })
 ```
 
 ### Importing a key pair from storage
@@ -79,7 +85,7 @@ storage, use `.from()`:
 const serializedKeyPair = { ... };
 
 const keyPair = await MldsaMultikey.from(serializedKeyPair);
-````
+```
 
 ### Exporting the public key only
 
@@ -119,14 +125,14 @@ In order to perform a cryptographic signature, you need to create a `sign`
 function, and then invoke it.
 
 ```js
-const keyPair = MldsaMultikey.generate({nistSecurityLevel: 2});
+const keyPair = await MldsaMultikey.generate({ algorithm: 'ML-DSA-44' })
 
-const {sign} = keyPair.signer();
+const { sign } = keyPair.signer()
 
 // data is a Uint8Array of bytes
-const data = (new TextEncoder()).encode('test data goes here');
+const data = new TextEncoder().encode('test data goes here')
 // Signing also outputs a Uint8Array, which you can serialize to text etc.
-const signature = await sign({data});
+const signature = await sign({ data })
 ```
 
 ### Creating a verifier function
@@ -135,27 +141,28 @@ In order to verify a cryptographic signature, you need to create a `verify`
 function, and then invoke it (passing it the data to verify, and the signature).
 
 ```js
-const keyPair = MldsaMultikey.generate({nistSecurityLevel: 2});
+const keyPair = await MldsaMultikey.generate({ algorithm: 'ML-DSA-44' })
 
-const {verify} = keyPair.verifier();
+const { verify } = keyPair.verifier()
 
-const valid = await verify({data, signature});
+const valid = await verify({ data, signature })
 // true
 ```
 
 ## Contribute
 
-See [the contribute file](https://github.com/digitalbazaar/bedrock/blob/master/CONTRIBUTING.md)!
-
 PRs accepted.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) -- code style and contribution
+conventions.
 
 If editing the Readme, please conform to the
 [standard-readme](https://github.com/RichardLitt/standard-readme) specification.
 
 ## Commercial Support
 
-Commercial support for this library is available upon request from
-Digital Bazaar: support@digitalbazaar.com
+Commercial support for this library is available upon request from Digital
+Bazaar: support@digitalbazaar.com
 
 ## License
 
