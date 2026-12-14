@@ -1,6 +1,6 @@
 {
   "name": "@interop/mldsa-multikey",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "description": "TypeScript/JavaScript library for generating and working with MldsaMultikey key pairs.",
   "homepage": "https://github.com/interop-alliance/mldsa-multikey",
   "repository": {

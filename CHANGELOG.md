@@ -1,6 +1,6 @@
 # @interop/mldsa-multikey ChangeLog
 
-## 2.4.0 - TBD
+## 2.4.0 - 2026-12-13
 
 ### Added
 
