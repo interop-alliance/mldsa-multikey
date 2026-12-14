@@ -23,6 +23,51 @@ describe('MldsaMultikey', () => {
     })
   })
 
+  describe('generate() from a seed', () => {
+    const algorithms = Object.values(MldsaMultikey.ALGORITHM)
+
+    it.each(algorithms)(
+      'gives the same %s key pair for the same seed',
+      async algorithm => {
+        const seed = new Uint8Array(32).fill(7)
+        const first = await MldsaMultikey.generate({ algorithm, seed })
+        const second = await MldsaMultikey.generate({ algorithm, seed })
+        expect(first.publicKeyMultibase).toBe(second.publicKeyMultibase)
+        const { secretKey } = await first.export({
+          secretKey: true,
+          raw: true
+        })
+        expect(secretKey).toEqual(seed)
+        // the key pair holds a copy of the seed
+        seed.fill(0)
+        const exported = await first.export({ secretKey: true, raw: true })
+        expect(exported.secretKey).toEqual(new Uint8Array(32).fill(7))
+      }
+    )
+
+    it('gives another key pair for another seed', async () => {
+      const first = await MldsaMultikey.generate({
+        seed: new Uint8Array(32).fill(1)
+      })
+      const second = await MldsaMultikey.generate({
+        seed: new Uint8Array(32).fill(2)
+      })
+      expect(first.publicKeyMultibase).not.toBe(second.publicKeyMultibase)
+    })
+
+    it('rejects a seed of the wrong length', async () => {
+      await expect(
+        MldsaMultikey.generate({ seed: new Uint8Array(31) })
+      ).rejects.toThrow('Secret key seed must be 32 bytes.')
+    })
+
+    it('rejects a seed that is not a Uint8Array', async () => {
+      await expect(
+        MldsaMultikey.generate({ seed: 'seed' as unknown as Uint8Array })
+      ).rejects.toThrow('"seed" must be a Uint8Array.')
+    })
+  })
+
   describe('public key length', () => {
     const algorithms = Object.values(MldsaMultikey.ALGORITHM)
 

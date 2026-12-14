@@ -23,25 +23,38 @@ import type {
 const SEED_BYTE_LENGTH = 32
 
 /**
- * Generates a new ML-DSA key pair from a random 32-byte seed.
+ * Generates a new ML-DSA key pair from a 32-byte seed. The seed is random
+ * unless one is given.
  *
  * @param options {object}
  * @param options.algorithm {MldsaAlgorithm} The ML-DSA parameter set.
+ * @param [options.seed] {Uint8Array} The 32-byte secret key seed to generate
+ *   the key pair from.
  * @returns {Promise<{ publicKey: MldsaPublicKey, secretKey: MldsaSecretKey }>}
  *   The generated key pair.
  */
 export async function generateKey({
-  algorithm
+  algorithm,
+  seed: seedInput
 }: {
   algorithm: MldsaAlgorithm
+  seed?: Uint8Array
 }): Promise<{
   publicKey: MldsaPublicKey
   secretKey: MldsaSecretKey
 }> {
   _assertAlgorithm(algorithm)
-  const seed = globalThis.crypto.getRandomValues(
-    new Uint8Array(SEED_BYTE_LENGTH)
-  )
+  let seed: Uint8Array
+  if (seedInput === undefined) {
+    seed = globalThis.crypto.getRandomValues(new Uint8Array(SEED_BYTE_LENGTH))
+  } else {
+    if (!(seedInput instanceof Uint8Array)) {
+      throw new TypeError('"seed" must be a Uint8Array.')
+    }
+    _assertSeed(seedInput)
+    // the seed is copied, so that later changes to the input do not affect it
+    seed = new Uint8Array(seedInput)
+  }
   const secretKey: MldsaSecretKey = {
     type: 'private',
     algorithm,

@@ -4,6 +4,8 @@
 
 ### Added
 
+- `generate()` takes an optional 32-byte `seed`, and generates the key pair from
+  it instead of from a random seed.
 - Export `publicKeyMultibaseToKeyId()`, which derives the short `zQm...` key id
   fragment from a `publicKeyMultibase`.
 

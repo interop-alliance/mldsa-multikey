@@ -182,6 +182,9 @@ To generate a new public/secret key pair:
 
 - `{string} [algorithm]` \[Optional\] ML-DSA parameter set used to generate the
   key: `'ML-DSA-44'` (default), `'ML-DSA-65'` or `'ML-DSA-87'`.
+- `{Uint8Array} [seed]` \[Optional\] 32-byte secret key seed to generate the key
+  from. A random seed is used if omitted. The same seed and parameter set always
+  give the same key pair.
 - `{string} [id]` \[Optional\] ID for the generated key.
 - `{string} [controller]` \[Optional\] Controller URI or DID to initialize the
   generated key. (This will be used to generate `id` if it is not explicitly
@@ -206,6 +209,17 @@ keyPair.publicKey.algorithm
 keyPair.id
 // 'did:example:1234#zQm...'
 ```
+
+To generate a key pair from a seed:
+
+```js
+const seed = crypto.getRandomValues(new Uint8Array(32))
+
+const keyPair = await MldsaMultikey.generate({ algorithm: 'ML-DSA-65', seed })
+```
+
+Do not use the same seed for more than one parameter set, or for a key of
+another algorithm. Derive a separate seed for each.
 
 See [Algorithms and parameter sets](#algorithms-and-parameter-sets) for how to
 choose between them.

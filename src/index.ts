@@ -70,18 +70,22 @@ export type {
  * @param [options.controller] {string} The key controller.
  * @param [options.algorithm] {MldsaAlgorithm} The ML-DSA parameter set.
  *   Defaults to ML-DSA-44.
+ * @param [options.seed] {Uint8Array} The 32-byte secret key seed to generate
+ *   the key pair from. Random if omitted.
  * @returns {Promise<MldsaKeyPair>} The generated key pair.
  */
 export async function generate({
   id,
   controller,
-  algorithm = ALGORITHM.MLDSA44
+  algorithm = ALGORITHM.MLDSA44,
+  seed
 }: {
   id?: string
   controller?: string
   algorithm?: MldsaAlgorithm
+  seed?: Uint8Array
 } = {}): Promise<MldsaKeyPair> {
-  const keyPair = await generateKey({ algorithm })
+  const keyPair = await generateKey({ algorithm, seed })
   return _fromKeys({ id, controller, ...keyPair })
 }
 
