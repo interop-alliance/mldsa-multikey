@@ -2,7 +2,14 @@
  * Copyright (c) 2023-2026 Digital Bazaar, Inc.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { base64urlnopad as base64url } from '@scure/base'
+import {
+  base58,
+  base64,
+  base64nopad,
+  base64url as base64urlPadded,
+  base64urlnopad as base64url,
+  hex
+} from '@scure/base'
 import { createSigner, createVerifier } from '../../src/factory.js'
 import {
   getAlgorithmFromPublicMultikey,
@@ -75,10 +82,10 @@ describe('helpers', () => {
     )
   })
 
-  it('rejects a public key multibase that is not base64url', () => {
+  it('rejects a public key multibase with an unsupported header', () => {
     expect(() =>
-      publicKeyMultibaseToKeyId({ publicKeyMultibase: 'z123' })
-    ).toThrow('"publicKeyMultibase" must use the base64url multibase encoding.')
+      publicKeyMultibaseToKeyId({ publicKeyMultibase: '?123' })
+    ).toThrow('"publicKeyMultibase" has unsupported multibase header "?".')
   })
 
   it('derives the same key id from multibase and raw bytes', async () => {
@@ -127,10 +134,43 @@ describe('serialize', () => {
     )
   })
 
-  it('rejects a publicKeyMultibase that is not base64url', async () => {
-    await expect(importKeyPair({ publicKeyMultibase: 'z123' })).rejects.toThrow(
-      '"publicKeyMultibase" must be a multibase, base64url-encoded string.'
+  it('rejects a publicKeyMultibase with an unsupported header', async () => {
+    await expect(importKeyPair({ publicKeyMultibase: '?123' })).rejects.toThrow(
+      '"publicKeyMultibase" has unsupported multibase header "?".'
     )
+  })
+
+  it('rejects a publicKeyMultibase that does not decode', async () => {
+    await expect(
+      importKeyPair({ publicKeyMultibase: 'z0OIl' })
+    ).rejects.toThrow('"publicKeyMultibase" is not a valid multibase string.')
+  })
+
+  it('imports keys in other multibase encodings', async () => {
+    const keyPair = await MldsaMultikey.generate()
+    const publicBytes = base64url.decode(keyPair.publicKeyMultibase.slice(1))
+    const seedBytes = base64url.decode(
+      (keyPair.secretSeedMultibase as string).slice(1)
+    )
+    const encodings = [
+      { header: 'z', coder: base58 },
+      { header: 'f', coder: hex },
+      { header: 'm', coder: base64nopad },
+      { header: 'M', coder: base64 },
+      { header: 'U', coder: base64urlPadded }
+    ]
+    for (const { header, coder } of encodings) {
+      const imported = await MldsaMultikey.from({
+        key: {
+          type: 'Multikey',
+          publicKeyMultibase: header + coder.encode(publicBytes),
+          secretSeedMultibase: header + coder.encode(seedBytes)
+        }
+      })
+      // exports always use base64url
+      expect(imported.publicKeyMultibase).toBe(keyPair.publicKeyMultibase)
+      expect(imported.secretSeedMultibase).toBe(keyPair.secretSeedMultibase)
+    }
   })
 
   it('rejects a publicKeyMultibase with an unknown header', async () => {
@@ -140,15 +180,15 @@ describe('serialize', () => {
     )
   })
 
-  it('rejects a secretKeyMultibase that is not base64url', async () => {
+  it('rejects a secretSeedMultibase with an unsupported header', async () => {
     const keyPair = await MldsaMultikey.generate()
     await expect(
       importKeyPair({
         publicKeyMultibase: keyPair.publicKeyMultibase,
-        secretKeyMultibase: 'z123'
+        secretSeedMultibase: '?123'
       })
     ).rejects.toThrow(
-      '"secretKeyMultibase" must be a multibase, base64url-encoded string.'
+      '"secretSeedMultibase" has unsupported multibase header "?".'
     )
   })
 
@@ -158,7 +198,7 @@ describe('serialize', () => {
     await expect(
       importKeyPair({
         publicKeyMultibase: keyPair44.publicKeyMultibase,
-        secretKeyMultibase: keyPair65.secretKeyMultibase
+        secretSeedMultibase: keyPair65.secretSeedMultibase
       })
     ).rejects.toThrow(
       "Public key algorithm ('ML-DSA-44') does not match " +
@@ -171,7 +211,7 @@ describe('serialize', () => {
     await expect(
       importKeyPair({
         publicKeyMultibase: keyPair.publicKeyMultibase,
-        secretKeyMultibase: multibase({ header: [0, 0], length: 32 })
+        secretSeedMultibase: multibase({ header: [0, 0], length: 32 })
       })
     ).rejects.toThrow('Unsupported secret multikey header.')
   })
@@ -401,7 +441,7 @@ describe('factory', () => {
   })
 
   it('derives a #vm key id when the controller is the did:key of the key', async () => {
-    const { publicKeyMultibase, secretKeyMultibase } =
+    const { publicKeyMultibase, secretSeedMultibase } =
       await MldsaMultikey.generate()
     const controller = `did:key:${publicKeyMultibase}`
 
@@ -419,14 +459,14 @@ describe('factory', () => {
         type: 'Multikey',
         controller,
         publicKeyMultibase,
-        secretKeyMultibase
+        secretSeedMultibase
       }
     })
     expect(signingKeyPair.signer().id).toBe(signingKeyPair.didKeySigner().id)
   })
 
   it('keeps the key id of an imported key document', async () => {
-    const { publicKeyMultibase, secretKeyMultibase } =
+    const { publicKeyMultibase, secretSeedMultibase } =
       await MldsaMultikey.generate()
     const id =
       'did:example:1234#zQmaLUyGDDX2i8mW4gn76k5xn5dhumXpDM6tjdjV4pRinU6'
@@ -436,7 +476,7 @@ describe('factory', () => {
         type: 'Multikey',
         controller: 'did:example:1234',
         publicKeyMultibase,
-        secretKeyMultibase
+        secretSeedMultibase
       }
     })
     expect(keyPair.id).toBe(id)
@@ -489,7 +529,7 @@ describe('translators', () => {
       type: 'Multikey',
       controller: 'did:example:1',
       publicKeyMultibase: 'uabc',
-      secretKeyMultibase: undefined
+      secretSeedMultibase: undefined
     })
   })
 })
@@ -562,9 +602,9 @@ describe('index', () => {
     expect(jwk.priv).toBeDefined()
     expect(jwk.pub).toBeDefined()
     const withSecret = await MldsaMultikey.fromJwk({ jwk, secretKey: true })
-    expect(withSecret.secretKeyMultibase).toBe(keyPair.secretKeyMultibase)
+    expect(withSecret.secretSeedMultibase).toBe(keyPair.secretSeedMultibase)
     const withoutSecret = await MldsaMultikey.fromJwk({ jwk })
-    expect(withoutSecret.secretKeyMultibase).toBeUndefined()
+    expect(withoutSecret.secretSeedMultibase).toBeUndefined()
   })
 
   it('toJwk() accepts a serialized Multikey', async () => {
@@ -596,7 +636,7 @@ describe('index', () => {
     const jwk = { kty: 'AKP', alg: 'ML-DSA-44', priv } as MldsaJwk
     const imported = await MldsaMultikey.fromJwk({ jwk, secretKey: true })
     expect(imported.publicKeyMultibase).toBe(keyPair.publicKeyMultibase)
-    expect(imported.secretKeyMultibase).toBe(keyPair.secretKeyMultibase)
+    expect(imported.secretSeedMultibase).toBe(keyPair.secretSeedMultibase)
   })
 
   it('fromJwk() rejects a JWK with no key material', async () => {
@@ -612,7 +652,7 @@ describe('index', () => {
     const exported = await keyPair.export({ publicKey: true })
     await expect(
       MldsaMultikey.from({
-        key: { ...exported, secretKeyMultibase: other.secretKeyMultibase }
+        key: { ...exported, secretSeedMultibase: other.secretSeedMultibase }
       })
     ).rejects.toThrow(
       'Public key does not match the public key derived from the secret key.'
@@ -693,7 +733,7 @@ describe('index', () => {
         secretKey: raw.secretKey as Uint8Array
       })
       expect(imported.publicKeyMultibase).toBe(keyPair.publicKeyMultibase)
-      expect(imported.secretKeyMultibase).toBe(keyPair.secretKeyMultibase)
+      expect(imported.secretSeedMultibase).toBe(keyPair.secretSeedMultibase)
     })
   })
 })

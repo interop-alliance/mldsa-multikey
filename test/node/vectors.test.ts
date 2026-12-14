@@ -296,6 +296,139 @@ describe('test vectors', () => {
     )
   })
 
+  // W3C Quantum-Resistant Cryptosuites test vectors. The key file holds the
+  // ML-DSA-44 and ML-DSA-65 key pairs. The signed credentials are verified
+  // against the published hash data, so no canonicalization is needed here.
+  describe('W3C vc-di-quantum-resistant', () => {
+    const directory = 'w3c-vc-di-quantum-resistant'
+    const keys: Record<
+      string,
+      {
+        publicKeyHex: string
+        secretSeedHex: string
+        publicKeyMultibase: string
+        secretKeyMultibase: string
+        secretSeedMultibase: string
+      }
+    > = readJson(`${directory}/KeysMLDSA.json`)
+    const hashData: Record<string, string> = readJson(
+      `${directory}/hashing-combined.json`
+    )
+    const keySets: { algorithm: MldsaAlgorithm; name: string }[] = [
+      { algorithm: 'ML-DSA-44', name: 'mldsa44' },
+      { algorithm: 'ML-DSA-65', name: 'mldsa65' }
+    ]
+    const suites: { algorithm: MldsaAlgorithm; suite: string }[] = [
+      { algorithm: 'ML-DSA-44', suite: 'mldsa44-jcs-2024' },
+      { algorithm: 'ML-DSA-44', suite: 'mldsa44-rdfc-2024' },
+      { algorithm: 'ML-DSA-65', suite: 'mldsa65-jcs-2024' },
+      { algorithm: 'ML-DSA-65', suite: 'mldsa65-rdfc-2024' }
+    ]
+
+    it.each(keySets)(
+      '$algorithm derives the public key from the seed',
+      async ({ algorithm, name }) => {
+        const { secretSeedHex, publicKeyHex } = keys[name]!
+        await expectKeyGeneration({
+          algorithm,
+          seed: hexToBytes(secretSeedHex),
+          publicKey: hexToBytes(publicKeyHex)
+        })
+      }
+    )
+
+    it.each(keySets)(
+      '$algorithm imports and re-exports the Multikey',
+      async ({ algorithm, name }) => {
+        const {
+          publicKeyHex,
+          secretSeedHex,
+          publicKeyMultibase,
+          secretKeyMultibase,
+          secretSeedMultibase
+        } = keys[name]!
+        // the expanded `secretKeyMultibase` is ignored when a seed is given
+        const keyPair = await MldsaMultikey.from({
+          key: {
+            type: 'Multikey',
+            publicKeyMultibase,
+            secretKeyMultibase,
+            secretSeedMultibase
+          }
+        })
+        expect(keyPair.publicKey.algorithm).toBe(algorithm)
+        expect(keyPair.publicKeyMultibase).toBe(publicKeyMultibase)
+        expect(keyPair.secretSeedMultibase).toBe(secretSeedMultibase)
+
+        const exported = await keyPair.export({
+          publicKey: true,
+          secretKey: true
+        })
+        expect(exported.publicKeyMultibase).toBe(publicKeyMultibase)
+        expect(exported.secretSeedMultibase).toBe(secretSeedMultibase)
+        expect(exported).not.toHaveProperty('secretKeyMultibase')
+
+        const raw = await keyPair.export({
+          publicKey: true,
+          secretKey: true,
+          raw: true
+        })
+        expect(raw.publicKey).toEqual(hexToBytes(publicKeyHex))
+        expect(raw.secretKey).toEqual(hexToBytes(secretSeedHex))
+      }
+    )
+
+    it.each(keySets)(
+      '$algorithm rejects the expanded secret key without a seed',
+      async ({ name }) => {
+        const { publicKeyMultibase, secretKeyMultibase } = keys[name]!
+        await expect(
+          MldsaMultikey.from({
+            key: { type: 'Multikey', publicKeyMultibase, secretKeyMultibase }
+          })
+        ).rejects.toThrow('An expanded "secretKeyMultibase" is not supported.')
+      }
+    )
+
+    it.each(suites)(
+      'verifies the $suite proof over the published hash data',
+      async ({ algorithm, suite }) => {
+        const {
+          proof: { verificationMethod, proofValue }
+        }: { proof: { verificationMethod: string; proofValue: string } } =
+          readJson(`${directory}/signed-${suite}.json`)
+        const publicKeyMultibase = verificationMethod.slice('did:key:'.length)
+        const keyPair = await MldsaMultikey.from({
+          key: { type: 'Multikey', publicKeyMultibase }
+        })
+        const { publicKey } = await keyPair.export({
+          publicKey: true,
+          raw: true
+        })
+        expect(proofValue[0]).toBe('u')
+        const signature = base64url.decode(proofValue.slice(1))
+        const data = hexToBytes(hashData[suite]!)
+        await expectVerification({
+          algorithm,
+          publicKey: publicKey!,
+          data,
+          signature,
+          expected: true
+        })
+
+        const tampered = new Uint8Array(data)
+        tampered[0] = (tampered[0] ?? 0) ^ 0x01
+        await expectVerification({
+          algorithm,
+          publicKey: publicKey!,
+          data: tampered,
+          signature,
+          expected: false
+        })
+      }
+    )
+  })
+
   // Project Wycheproof verification vectors. This library signs and verifies
   // with an empty context only. A case with a non-empty context is run when
   // the vector marks it valid, and it must then fail here. Invalid cases with

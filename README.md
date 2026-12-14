@@ -42,14 +42,18 @@ This library is a fork of
   base64url encoding now come from `@scure/base`.
 - Uses native WebCrypto ML-DSA in browsers that support it, and adds React
   Native support. See [Platform support](#platform-support).
-- Tested against vectors from NIST ACVP, Project Wycheproof, RFC 9881, RFC 9964
-  and OpenSSL. See [Test vectors](#test-vectors).
+- Tested against vectors from NIST ACVP, Project Wycheproof, RFC 9881, RFC 9964,
+  OpenSSL and the W3C Quantum-Resistant Cryptosuites. See
+  [Test vectors](#test-vectors).
 - Shares its key pair, signer and verifier types with
   [`@interop/data-integrity-core`](https://github.com/interop-alliance/data-integrity-core).
   `MldsaKeyPair` gains `fingerprint()`, `verifyFingerprint()` and
   `didKeySigner()`.
 - Secret key objects hold only the 32-byte seed. A raw secret key export returns
   that seed, which `fromRaw()` accepts.
+- A Multikey export carries the seed as `secretSeedMultibase`. There is no
+  `secretKeyMultibase`.
+- Imports keys in any supported multibase encoding, such as base58btc.
 - A key whose `controller` is its own did:key gets an `id` with the `#vm`
   fragment.
 - Rejects public keys of the wrong length for their parameter set on import.
@@ -165,9 +169,16 @@ Notes on how this library uses ML-DSA:
   (HashML-DSA) and non-empty contexts are not supported.
 - Signing is randomized ("hedged"), so signing the same data twice gives two
   different signatures. Both verify.
-- `publicKeyMultibase` and `secretKeyMultibase` are base64url multibase values
-  (`u` prefix). Each carries a multicodec header that identifies the parameter
-  set, so `from()` needs no `algorithm` option.
+- `publicKeyMultibase` and `secretSeedMultibase` are exported as base64url
+  multibase values (`u` prefix). Each carries a multicodec header that
+  identifies the parameter set, so `from()` needs no `algorithm` option.
+- `from()` also accepts keys in base58btc (`z`), base16 (`f`), base64 (`m`, `M`)
+  and padded base64url (`U`).
+- The seed is serialized as `secretSeedMultibase`, as in the W3C
+  [Quantum-Resistant Cryptosuites](https://w3c.github.io/vc-di-quantum-resistant/)
+  test vectors. There, `secretKeyMultibase` holds the expanded private key.
+  `from()` ignores that property when a seed is present, and rejects a key that
+  has it without a seed.
 
 ### Generating a new public/secret key pair
 
@@ -242,7 +253,7 @@ await keyPair.export({publicKey: true, secretKey: true});
   id: 'did:example:1234#zQmartQdEuERvHcqLnjGTiNkCfAW7LqvLBEofCnETp6FtNp',
   controller: 'did:example:1234',
   publicKeyMultibase: 'ukCQbQWUQXUiqckKYr2NHC2E6QrYgnUSZkmu28lnISswW5fHA1E4JJYb...',
-  secretKeyMultibase: 'umiacJostvb0Soq6sz6uPIuJnHRGsrU1bqvJEaIEdWJVjwQ'
+  secretSeedMultibase: 'umiacJostvb0Soq6sz6uPIuJnHRGsrU1bqvJEaIEdWJVjwQ'
 }
 ```
 
@@ -314,7 +325,8 @@ const valid = await verify({ data, signature })
 
 The test suite checks the library against third-party vectors: NIST ACVP key
 generation vectors, Project Wycheproof verification vectors, the example keys
-from RFC 9881 and RFC 9964, and signatures produced by OpenSSL. See
+from RFC 9881 and RFC 9964, signatures produced by OpenSSL, and the W3C
+Quantum-Resistant Cryptosuites keys and signed credentials. See
 [test/vectors/README.md](test/vectors/README.md) for the sources.
 
 ## Contribute
