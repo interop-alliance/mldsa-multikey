@@ -30,6 +30,7 @@ For use with:
 See also (related specs):
 
 - [Verifiable Credential Data Integrity](https://www.w3.org/TR/vc-data-integrity-1.1/)
+- [Quantum Resistant Cryptosuites](https://www.w3.org/TR/quantum-resistant-cryptosuites-1.0/)
 
 ### Differences from upstream
 
