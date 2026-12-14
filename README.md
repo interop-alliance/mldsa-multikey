@@ -20,12 +20,7 @@
 
 For use with:
 
-- [`@digitalbazaar/mldsa44-rdfc-2024-cryptosuite`](https://github.com/digitalbazaar/mldsa44-rdfc-2024-cryptosuite)
-  `^1.0.0` crypto suite (with
-  [`jsonld-signatures`](https://github.com/digitalbazaar/jsonld-signatures)
-  `^11.0.0`)
-- [`@digitalbazaar/data-integrity`](https://github.com/digitalbazaar/data-integrity)
-  `^1.0.0`
+- [`@interop/mldsa-cryptosuite`](https://github.com/interop-alliance/mldsa-cryptosuite)
 
 See also (related specs):
 
