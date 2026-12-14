@@ -23,8 +23,7 @@ import {
 import {
   exportKeyPair,
   importKeyPair,
-  toPublicKeyBytes,
-  toPublicKeyMultibase
+  publicKeyFromJwk
 } from '../../src/serialize.js'
 import { stringToUint8Array } from './text-encoder.js'
 import { toMultikey } from '../../src/translators.js'
@@ -177,17 +176,20 @@ describe('serialize', () => {
     ).rejects.toThrow('Unsupported secret multikey header.')
   })
 
-  it('rejects a JWK that is not of type AKP', () => {
-    const jwk = { kty: 'OKP' } as MldsaJwk
-    expect(() => toPublicKeyBytes({ jwk })).toThrow('"jwk.kty" must be "AKP".')
-    expect(() => toPublicKeyMultibase({ jwk })).toThrow(
+  it('rejects a JWK that is not of type AKP', async () => {
+    const jwk = { kty: 'OKP' } as unknown as MldsaJwk
+    await expect(publicKeyFromJwk({ jwk })).rejects.toThrow(
       '"jwk.kty" must be "AKP".'
     )
   })
 
-  it('rejects a JWK with an unsupported alg', () => {
-    const jwk = { kty: 'AKP', alg: 'ML-DSA-1', pub: 'AAAA' } as MldsaJwk
-    expect(() => toPublicKeyMultibase({ jwk })).toThrow(
+  it('rejects a JWK with an unsupported alg', async () => {
+    const jwk = {
+      kty: 'AKP',
+      alg: 'ML-DSA-1',
+      pub: 'AAAA'
+    } as unknown as MldsaJwk
+    await expect(publicKeyFromJwk({ jwk })).rejects.toThrow(
       'Unsupported JWK alg "ML-DSA-1".'
     )
   })
@@ -294,7 +296,7 @@ describe('mldsa', () => {
       await expect(
         importKey({
           format: 'jwk',
-          keyData: { kty: 'OKP' } as MldsaJwk,
+          keyData: { kty: 'OKP' } as unknown as MldsaJwk,
           algorithm
         })
       ).rejects.toThrow('JWK "kty" must be "AKP", got "OKP".')
@@ -547,15 +549,15 @@ describe('crypto-reactnative', () => {
     const reactNative = await import('../../src/crypto-reactnative.js')
     const algorithm: MldsaAlgorithm = 'ML-DSA-44'
     const seed = new Uint8Array(32).fill(3)
-    const publicKey = {
-      type: 'public' as const,
-      algorithm,
-      _keyBytes: await reactNative.derivePublicKey({ algorithm, seed })
-    }
     const secretKey = {
       type: 'private' as const,
       algorithm,
       _seedBytes: seed
+    }
+    const publicKey = {
+      type: 'public' as const,
+      algorithm,
+      _keyBytes: await reactNative.derivePublicKey({ secretKey })
     }
     const signature = await reactNative.sign({ secretKey, data })
     expect(await reactNative.verify({ publicKey, signature, data })).toBe(true)
@@ -634,16 +636,14 @@ describe('crypto-browser JavaScript fallback', () => {
   it('derives, signs and verifies with the JavaScript backend', async () => {
     const browser = await loadWith(undefined)
     const noble = await import('../../src/crypto-noble.js')
-    const publicBytes = await browser.derivePublicKey({ algorithm, seed })
-    expect(publicBytes).toEqual(
-      await noble.derivePublicKey({ algorithm, seed })
-    )
-
     const secretKey = {
       type: 'private' as const,
       algorithm,
       _seedBytes: seed
     }
+    const publicBytes = await browser.derivePublicKey({ secretKey })
+    expect(publicBytes).toEqual(await noble.derivePublicKey({ secretKey }))
+
     const publicKey = {
       type: 'public' as const,
       algorithm,
@@ -666,8 +666,11 @@ describe('crypto-noble', () => {
     const noble = await import('../../src/crypto-noble.js')
     await expect(
       noble.derivePublicKey({
-        algorithm: 'ML-DSA-1' as MldsaAlgorithm,
-        seed: new Uint8Array(32)
+        secretKey: {
+          type: 'private',
+          algorithm: 'ML-DSA-1' as MldsaAlgorithm,
+          _seedBytes: new Uint8Array(32)
+        }
       })
     ).rejects.toThrow('Unsupported algorithm "ML-DSA-1".')
   })

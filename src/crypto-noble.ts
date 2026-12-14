@@ -8,7 +8,7 @@
  */
 import { ml_dsa44, ml_dsa65, ml_dsa87 } from '@noble/post-quantum/ml-dsa.js'
 import { ALGORITHM } from './constants.js'
-import type { MldsaAlgorithm, MldsaPublicKey, MldsaSecretKey } from './types.js'
+import type { MldsaPublicKey, MldsaSecretKey } from './types.js'
 
 /**
  * A `@noble/post-quantum` ML-DSA implementation.
@@ -18,10 +18,10 @@ type MldsaImpl = typeof ml_dsa44
 /**
  * Maps each algorithm name to its noble implementation.
  */
-const ALGORITHM_MAP = new Map<string, { impl: MldsaImpl }>([
-  [ALGORITHM.MLDSA44, { impl: ml_dsa44 }],
-  [ALGORITHM.MLDSA65, { impl: ml_dsa65 }],
-  [ALGORITHM.MLDSA87, { impl: ml_dsa87 }]
+const ALGORITHM_MAP = new Map<string, MldsaImpl>([
+  [ALGORITHM.MLDSA44, ml_dsa44],
+  [ALGORITHM.MLDSA65, ml_dsa65],
+  [ALGORITHM.MLDSA87, ml_dsa87]
 ])
 
 /**
@@ -30,22 +30,22 @@ const ALGORITHM_MAP = new Map<string, { impl: MldsaImpl }>([
 const EXPANDED_KEYS = new WeakMap<MldsaSecretKey, Uint8Array>()
 
 /**
- * Derives the raw public key bytes from a 32-byte seed.
+ * Derives the raw public key bytes from a secret key. Also caches the expanded
+ * secret key, so that signing does not run the key generation again.
  *
  * @param options {object}
- * @param options.algorithm {MldsaAlgorithm} The ML-DSA parameter set.
- * @param options.seed {Uint8Array} The 32-byte seed.
+ * @param options.secretKey {MldsaSecretKey} The secret key that holds the seed.
  * @returns {Promise<Uint8Array>} The raw public key bytes.
  */
 export async function derivePublicKey({
-  algorithm,
-  seed
+  secretKey
 }: {
-  algorithm: MldsaAlgorithm
-  seed: Uint8Array
+  secretKey: MldsaSecretKey
 }): Promise<Uint8Array> {
-  const { impl } = _getImpl(algorithm)
-  return impl.keygen(seed).publicKey
+  const impl = _getImpl(secretKey.algorithm)
+  const keys = impl.keygen(secretKey._seedBytes)
+  EXPANDED_KEYS.set(secretKey, keys.secretKey)
+  return keys.publicKey
 }
 
 /**
@@ -63,7 +63,7 @@ export async function sign({
   secretKey: MldsaSecretKey
   data: Uint8Array
 }): Promise<Uint8Array> {
-  const { impl } = _getImpl(secretKey.algorithm)
+  const impl = _getImpl(secretKey.algorithm)
   let expanded = EXPANDED_KEYS.get(secretKey)
   if (!expanded) {
     expanded = impl.keygen(secretKey._seedBytes).secretKey
@@ -91,7 +91,7 @@ export async function verify({
   signature: Uint8Array
   data: Uint8Array
 }): Promise<boolean> {
-  const { impl } = _getImpl(publicKey.algorithm)
+  const impl = _getImpl(publicKey.algorithm)
   try {
     return impl.verify(signature, data, publicKey._keyBytes)
   } catch {
@@ -103,12 +103,12 @@ export async function verify({
  * Looks up the noble implementation for an algorithm.
  *
  * @param algorithm {string} The ML-DSA parameter set name.
- * @returns {{ impl: MldsaImpl }} The map entry holding the implementation.
+ * @returns {MldsaImpl} The noble implementation.
  */
-function _getImpl(algorithm: string): { impl: MldsaImpl } {
-  const entry = ALGORITHM_MAP.get(algorithm)
-  if (!entry) {
+function _getImpl(algorithm: string): MldsaImpl {
+  const impl = ALGORITHM_MAP.get(algorithm)
+  if (!impl) {
     throw new TypeError(`Unsupported algorithm "${algorithm}".`)
   }
-  return entry
+  return impl
 }

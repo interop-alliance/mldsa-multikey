@@ -179,8 +179,9 @@ async function expectKeyGeneration({
   seed: Uint8Array
   publicKey: Uint8Array
 }): Promise<void> {
-  expect(await noble.derivePublicKey({ algorithm, seed })).toEqual(publicKey)
-  expect(await native.derivePublicKey({ algorithm, seed })).toEqual(publicKey)
+  const secretKey = { type: 'private' as const, algorithm, _seedBytes: seed }
+  expect(await noble.derivePublicKey({ secretKey })).toEqual(publicKey)
+  expect(await native.derivePublicKey({ secretKey })).toEqual(publicKey)
 
   // importing a JWK with both members checks `pub` against the seed
   const jwk: MldsaJwk = {

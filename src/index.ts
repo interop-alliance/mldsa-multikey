@@ -1,15 +1,19 @@
 /*!
  * Copyright (c) 2023-2026 Digital Bazaar, Inc.
  */
-import { ALGORITHM, MULTIKEY_CONTEXT_V1_URL } from './constants.js'
+import {
+  ALGORITHM,
+  MULTIKEY_CONTEXT_V1_URL,
+  MULTIKEY_TYPE
+} from './constants.js'
 import { createSigner, createVerifier } from './factory.js'
 import { exportKeyAsJwk, generateKey, importKey } from './mldsa.js'
 import {
   exportKeyPair,
   importKeyPair,
-  secretKeyToMultibase,
-  toPublicKeyBytes,
-  toPublicKeyMultibase
+  publicKeyFromJwk,
+  publicKeyToMultibase,
+  secretKeyToMultibase
 } from './serialize.js'
 import { publicKeyBytesToKeyId, publicKeyMultibaseToKeyId } from './helpers.js'
 import { toMultikey } from './translators.js'
@@ -62,20 +66,7 @@ export async function generate({
   algorithm?: MldsaAlgorithm
 } = {}): Promise<MldsaKeyPair> {
   const keyPair = await generateKey({ algorithm })
-  const keyPairInterface = await _createKeyPairInterface({ keyPair })
-  await keyPairInterface.export({ publicKey: true })
-  if (controller && !id) {
-    const { publicKey: publicKeyBytes } = await keyPairInterface.export({
-      publicKey: true,
-      raw: true
-    })
-    id = `${controller}#${publicKeyBytesToKeyId({
-      publicKeyBytes: publicKeyBytes as Uint8Array
-    })}`
-  }
-  keyPairInterface.id = id
-  keyPairInterface.controller = controller
-  return keyPairInterface
+  return _fromKeys({ id, controller, ...keyPair })
 }
 
 /**
@@ -92,7 +83,7 @@ export async function from({
   key?: SerializedMultikey & { publicKeyJwk?: MldsaJwk }
 } = {}): Promise<MldsaKeyPair> {
   let multikey = { ...key }
-  if (multikey.type !== 'Multikey') {
+  if (multikey.type !== MULTIKEY_TYPE) {
     // attempt loading from JWK if `publicKeyJwk` is present
     if (multikey.publicKeyJwk) {
       let id
@@ -113,7 +104,7 @@ export async function from({
     }
   }
   if (!multikey.type) {
-    multikey.type = 'Multikey'
+    multikey.type = MULTIKEY_TYPE
   }
   if (!multikey['@context']) {
     multikey['@context'] = MULTIKEY_CONTEXT_V1_URL
@@ -140,39 +131,32 @@ export async function from({
  * @param [options.controller] {string} The key controller.
  * @returns {Promise<MldsaKeyPair>} The imported key pair.
  */
-export async function fromJwk(
-  {
-    jwk,
-    secretKey = false,
-    id,
-    controller
-  }: {
-    jwk: MldsaJwk
-    secretKey?: boolean
-    id?: string
-    controller?: string
-  } = {} as never
-): Promise<MldsaKeyPair> {
-  const algorithm = jwk.alg as MldsaAlgorithm
-  const multikey: SerializedMultikey = {
-    '@context': MULTIKEY_CONTEXT_V1_URL,
-    type: 'Multikey',
-    publicKeyMultibase: toPublicKeyMultibase({ jwk })
-  }
-  if (typeof id === 'string') {
-    multikey.id = id
-  }
-  if (typeof controller === 'string') {
-    multikey.controller = controller
+export async function fromJwk({
+  jwk,
+  secretKey = false,
+  id,
+  controller
+}: {
+  jwk: MldsaJwk
+  secretKey?: boolean
+  id?: string
+  controller?: string
+}): Promise<MldsaKeyPair> {
+  const publicKey = await publicKeyFromJwk({ jwk })
+  const keyPair: ImportedKeyPair = {
+    id: typeof id === 'string' ? id : undefined,
+    controller: typeof controller === 'string' ? controller : undefined,
+    publicKey
   }
   if (secretKey && jwk.priv) {
-    // import the JWK to get the expanded secret key bytes, then encode
-    const key = await importKey({ format: 'jwk', keyData: jwk, algorithm })
-    multikey.secretKeyMultibase = secretKeyToMultibase({
-      key: key as MldsaSecretKey
-    })
+    // a JWK with `priv` imports as a secret key
+    keyPair.secretKey = (await importKey({
+      format: 'jwk',
+      keyData: jwk,
+      algorithm: publicKey.algorithm
+    })) as MldsaSecretKey
   }
-  return from({ key: multikey })
+  return _fromKeys(keyPair)
 }
 
 /**
@@ -184,23 +168,17 @@ export async function fromJwk(
  *   the key pair has one.
  * @returns {Promise<MldsaJwk>} The JWK.
  */
-export async function toJwk(
-  {
-    keyPair: keyPairInput,
-    secretKey = false
-  }: {
-    keyPair: ImportedKeyPair | SerializedMultikey
-    secretKey?: boolean
-  } = {} as never
-): Promise<MldsaJwk> {
-  let keyPair = keyPairInput as ImportedKeyPair
-  if (!keyPair?.publicKey?.algorithm) {
-    keyPair = await importKeyPair(keyPairInput as SerializedMultikey)
-  }
-  const useSecretKey = secretKey && !!keyPair.secretKey
-  if (useSecretKey) {
+export async function toJwk({
+  keyPair: keyPairInput,
+  secretKey = false
+}: {
+  keyPair: ImportedKeyPair | SerializedMultikey
+  secretKey?: boolean
+}): Promise<MldsaJwk> {
+  const keyPair = await _ensureImported(keyPairInput)
+  if (secretKey && keyPair.secretKey) {
     // include pub (public key bytes) alongside priv (seed) for a complete JWK
-    const jwk = exportKeyAsJwk({ key: keyPair.secretKey as MldsaSecretKey })
+    const jwk = exportKeyAsJwk({ key: keyPair.secretKey })
     jwk.pub = exportKeyAsJwk({ key: keyPair.publicKey }).pub
     return jwk
   }
@@ -218,45 +196,55 @@ export async function toJwk(
  * @param options.publicKey {Uint8Array} The raw public key bytes.
  * @returns {Promise<MldsaKeyPair>} The imported key pair.
  */
-export async function fromRaw(
-  {
-    algorithm = ALGORITHM.MLDSA44,
-    secretKey,
-    publicKey
-  }: {
-    algorithm?: MldsaAlgorithm
-    secretKey?: Uint8Array
-    publicKey: Uint8Array
-  } = {} as never
-): Promise<MldsaKeyPair> {
+export async function fromRaw({
+  algorithm = ALGORITHM.MLDSA44,
+  secretKey,
+  publicKey
+}: {
+  algorithm?: MldsaAlgorithm
+  secretKey?: Uint8Array
+  publicKey: Uint8Array
+}): Promise<MldsaKeyPair> {
   if (secretKey && !(secretKey instanceof Uint8Array)) {
     throw new TypeError('"secretKey" must be a Uint8Array.')
   }
   if (!(publicKey instanceof Uint8Array)) {
     throw new TypeError('"publicKey" must be a Uint8Array.')
   }
-  const pubKey = await importKey({
-    format: 'raw-public',
-    keyData: publicKey,
-    algorithm
-  })
-  const multikey: SerializedMultikey = {
-    '@context': MULTIKEY_CONTEXT_V1_URL,
-    type: 'Multikey',
-    publicKeyMultibase: toPublicKeyMultibase({
-      jwk: exportKeyAsJwk({ key: pubKey })
+  // the keys are copied, so that later changes to the input do not affect them
+  const keyPair: ImportedKeyPair = {
+    publicKey: await importKey({
+      format: 'raw-public',
+      keyData: new Uint8Array(publicKey),
+      algorithm
     })
   }
   if (secretKey) {
     // secretKey must be the 32-byte seed
-    const secKey = await importKey({
+    keyPair.secretKey = await importKey({
       format: 'raw-seed',
-      keyData: secretKey,
+      keyData: new Uint8Array(secretKey),
       algorithm
     })
-    multikey.secretKeyMultibase = secretKeyToMultibase({ key: secKey })
   }
-  return from({ key: multikey })
+  return _fromKeys(keyPair)
+}
+
+/**
+ * Creates a key pair interface from imported keys. Derives the key id from the
+ * controller and public key if a controller is given without an id.
+ *
+ * @param keyPair {ImportedKeyPair} The imported key pair.
+ * @returns {Promise<MldsaKeyPair>} The augmented key pair.
+ */
+async function _fromKeys(keyPair: ImportedKeyPair): Promise<MldsaKeyPair> {
+  let { id } = keyPair
+  if (keyPair.controller && !id) {
+    id = `${keyPair.controller}#${publicKeyBytesToKeyId({
+      publicKeyBytes: keyPair.publicKey._keyBytes
+    })}`
+  }
+  return _createKeyPairInterface({ keyPair: { ...keyPair, id } })
 }
 
 /**
@@ -271,21 +259,17 @@ async function _createKeyPairInterface({
 }: {
   keyPair: ImportedKeyPair | SerializedMultikey
 }): Promise<MldsaKeyPair> {
-  let keyPair = keyPairInput as ImportedKeyPair
-  if (!keyPair?.publicKey?.algorithm) {
-    keyPair = await importKeyPair(keyPairInput as SerializedMultikey)
-  }
-  const exportFn = async ({
+  let keyPair = await _ensureImported(keyPairInput)
+  const exportFn = (async ({
     publicKey = true,
     secretKey = false,
     includeContext = true,
     raw = false
-  }: KeyPairExportOptions = {}): Promise<any> => {
+  }: KeyPairExportOptions = {}): Promise<RawKeyExport | SerializedMultikey> => {
     if (raw) {
       const result: RawKeyExport = {}
       if (publicKey) {
-        const jwk = exportKeyAsJwk({ key: keyPair.publicKey })
-        result.publicKey = toPublicKeyBytes({ jwk })
+        result.publicKey = new Uint8Array(keyPair.publicKey._keyBytes)
       }
       // as in the Multikey export, a missing secret key is left out
       if (secretKey && keyPair.secretKey) {
@@ -295,16 +279,12 @@ async function _createKeyPairInterface({
       return result
     }
     return exportKeyPair({ keyPair, publicKey, secretKey, includeContext })
-  }
-  const { publicKeyMultibase, secretKeyMultibase } = await exportFn({
-    publicKey: true,
-    secretKey: true,
-    includeContext: true
-  })
+  }) as MldsaKeyPair['export']
   const keyPairInterface: MldsaKeyPair = {
     ...keyPair,
-    publicKeyMultibase,
-    secretKeyMultibase,
+    publicKeyMultibase: publicKeyToMultibase({ key: keyPair.publicKey }),
+    secretKeyMultibase:
+      keyPair.secretKey && secretKeyToMultibase({ key: keyPair.secretKey }),
     export: exportFn,
     signer() {
       const { id, secretKey } = keyPair
@@ -328,16 +308,31 @@ async function _createKeyPairInterface({
 }
 
 /**
+ * Imports a key pair from a serialized Multikey, unless it is already imported.
+ *
+ * @param keyPair {ImportedKeyPair | SerializedMultikey} The key pair.
+ * @returns {Promise<ImportedKeyPair>} The imported key pair.
+ */
+async function _ensureImported(
+  keyPair: ImportedKeyPair | SerializedMultikey
+): Promise<ImportedKeyPair> {
+  if ((keyPair as ImportedKeyPair)?.publicKey?.algorithm) {
+    return keyPair as ImportedKeyPair
+  }
+  return importKeyPair(keyPair as SerializedMultikey)
+}
+
+/**
  * Asserts that a key is in Multikey format. Throws if it is not.
  *
- * @param key {any} The value to check.
+ * @param key {SerializedMultikey} The value to check.
  * @returns {void}
  */
-function _assertMultikey(key: any): void {
+function _assertMultikey(key: SerializedMultikey): void {
   if (!(key && typeof key === 'object')) {
     throw new TypeError('"key" must be an object.')
   }
-  if (key.type !== 'Multikey') {
+  if (key.type !== MULTIKEY_TYPE) {
     throw new TypeError('"key" must be a Multikey with type "Multikey".')
   }
   if (!(
