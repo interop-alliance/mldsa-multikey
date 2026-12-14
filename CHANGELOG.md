@@ -16,7 +16,6 @@
   vectors.
 - Import keys in base58btc, base16, base64 and padded base64url multibase
   encodings, in addition to base64url. Exports still use base64url.
-- Export the `MldsaMultikeyDocument` type.
 - `didKeySigner()`: returns a signer whose `id` is
   `did:key:<publicKeyMultibase>#vm`. Works for a key pair without an `id`.
 

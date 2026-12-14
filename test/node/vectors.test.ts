@@ -364,8 +364,10 @@ describe('test vectors', () => {
           publicKey: true,
           secretKey: true
         })
-        expect(exported.publicKeyMultibase).toBe(publicKeyMultibase)
-        expect(exported.secretSeedMultibase).toBe(secretSeedMultibase)
+        expect(exported).toMatchObject({
+          publicKeyMultibase,
+          secretSeedMultibase
+        })
         expect(exported).not.toHaveProperty('secretKeyMultibase')
 
         const raw = await keyPair.export({

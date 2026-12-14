@@ -1,7 +1,8 @@
 /*!
  * Copyright (c) 2023-2026 Digital Bazaar, Inc.
  */
-import type { MldsaAlgorithm, MldsaMultikeyDocument } from '../../src/index.js'
+import type { IMultikeySeedPair } from '@interop/data-integrity-core'
+import type { MldsaAlgorithm } from '../../src/index.js'
 
 export const mockKeyMldsa44 = {
   id: 'did:example:1234#zQmaLUyGDDX2i8mW4gn76k5xn5dhumXpDM6tjdjV4pRinU6',
@@ -32,7 +33,7 @@ export const mockKeyMldsa87 = {
 
 export const multikeys = new Map<
   MldsaAlgorithm,
-  { id: string; serializedKeyPair: MldsaMultikeyDocument }
+  { id: string; serializedKeyPair: IMultikeySeedPair }
 >([
   [
     'ML-DSA-44',

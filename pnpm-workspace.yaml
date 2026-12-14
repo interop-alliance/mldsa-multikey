@@ -1,2 +1,2 @@
 minimumReleaseAgeExclude:
-  - '@interop/data-integrity-core@8.13.0'
+  - '@interop/*'

@@ -25,6 +25,7 @@ import { publicKeyMultibaseToKeyId } from './helpers.js'
 import { toMultikey } from './translators.js'
 import type {
   IKeyPair,
+  IMultikeyDocument,
   IPublicKey,
   IVerificationResult
 } from '@interop/data-integrity-core'
@@ -35,7 +36,6 @@ import type {
   MldsaAlgorithm,
   MldsaJwk,
   MldsaKeyPair,
-  MldsaMultikeyDocument,
   MldsaSecretKey,
   RawKeyExport
 } from './types.js'
@@ -49,7 +49,6 @@ export type {
   MldsaJwk,
   MldsaKey,
   MldsaKeyPair,
-  MldsaMultikeyDocument,
   MldsaPublicKey,
   MldsaSecretKey,
   RawKeyExport
@@ -184,7 +183,7 @@ export async function fromJwk({
  * Converts a key pair to a JWK.
  *
  * @param options {object}
- * @param options.keyPair {ImportedKeyPair | MldsaMultikeyDocument} The key pair.
+ * @param options.keyPair {ImportedKeyPair | IMultikeyDocument} The key pair.
  * @param [options.secretKey] {boolean} Whether to include the secret key, if
  *   the key pair has one.
  * @returns {Promise<MldsaJwk>} The JWK.
@@ -193,7 +192,7 @@ export async function toJwk({
   keyPair: keyPairInput,
   secretKey = false
 }: {
-  keyPair: ImportedKeyPair | MldsaMultikeyDocument
+  keyPair: ImportedKeyPair | IMultikeyDocument
   secretKey?: boolean
 }): Promise<MldsaJwk> {
   const keyPair = await _ensureImported(keyPairInput)
@@ -312,9 +311,7 @@ async function _createKeyPairInterface({
     secretKey = false,
     includeContext = true,
     raw = false
-  }: KeyPairExportOptions = {}): Promise<
-    RawKeyExport | MldsaMultikeyDocument
-  > => {
+  }: KeyPairExportOptions = {}): Promise<RawKeyExport | IMultikeyDocument> => {
     if (raw) {
       const result: RawKeyExport = {}
       if (publicKey) {

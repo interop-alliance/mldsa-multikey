@@ -4,12 +4,12 @@
 import { base58, base64urlnopad as base64url } from '@scure/base'
 import { beforeAll, expect, it } from 'vitest'
 import * as MldsaMultikey from '../../src/index.js'
-import type { ISigner, IVerifier } from '@interop/data-integrity-core'
 import type {
-  MldsaAlgorithm,
-  MldsaKeyPair,
-  MldsaMultikeyDocument
-} from '../../src/index.js'
+  IMultikeySeedPair,
+  ISigner,
+  IVerifier
+} from '@interop/data-integrity-core'
+import type { MldsaAlgorithm, MldsaKeyPair } from '../../src/index.js'
 import { exportKeyPair } from '../../src/serialize.js'
 import { sha256 } from '@noble/hashes/sha2.js'
 import { stringToUint8Array } from './text-encoder.js'
@@ -19,7 +19,7 @@ export function testSignVerify({
   serializedKeyPair
 }: {
   id: string
-  serializedKeyPair: MldsaMultikeyDocument
+  serializedKeyPair: IMultikeySeedPair
 }) {
   let signer: ISigner
   let verifier: IVerifier
@@ -73,7 +73,7 @@ export function testAlgorithm({
   serializedKeyPair,
   keyType
 }: {
-  serializedKeyPair: MldsaMultikeyDocument
+  serializedKeyPair: IMultikeySeedPair
   keyType: MldsaAlgorithm
 }) {
   it('signer() instance should export proper algorithm', async () => {
@@ -157,7 +157,7 @@ export function testExport({ keyType }: { keyType: MldsaAlgorithm }) {
     const keyPairExported = (await keyPair.export({
       publicKey: true,
       secretKey: true
-    })) as MldsaMultikeyDocument
+    })) as IMultikeySeedPair
 
     const expectedProperties = [
       'id',
@@ -244,7 +244,7 @@ export function testFrom({
   serializedKeyPair,
   id
 }: {
-  serializedKeyPair: MldsaMultikeyDocument
+  serializedKeyPair: IMultikeySeedPair
   id: string
 }) {
   it('should auto-set key.id based on controller', async () => {
