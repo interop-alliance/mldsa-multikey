@@ -88,7 +88,11 @@ export type {
  * @param [options.algorithm] {MldsaAlgorithm} The ML-DSA parameter set.
  *   Defaults to ML-DSA-44.
  * @param [options.seed] {Uint8Array} The 32-byte secret key seed to generate
- *   the key pair from. Random if omitted.
+ *   the key pair from. Random if omitted. It is used directly as the FIPS 204
+ *   key generation seed, and the same bytes serve every parameter set. Do not
+ *   reuse one seed across parameter sets or algorithms. Derive a separate seed
+ *   for each. The `@interop` did CLI shows caller-side derivation (HKDF-SHA256
+ *   per algorithm).
  * @returns {Promise<MldsaKeyPair>} The generated key pair.
  */
 export async function generate({

@@ -189,8 +189,10 @@ To generate a new public/secret key pair:
 - `{string} [algorithm]` \[Optional\] ML-DSA parameter set used to generate the
   key: `'ML-DSA-44'` (default), `'ML-DSA-65'` or `'ML-DSA-87'`.
 - `{Uint8Array} [seed]` \[Optional\] 32-byte secret key seed to generate the key
-  from. A random seed is used if omitted. The same seed and parameter set always
-  give the same key pair.
+  from. It is used directly as the FIPS 204 key generation seed, with no key
+  derivation, and the same bytes serve every parameter set. A random seed is
+  used if omitted. The same seed and parameter set always give the same key
+  pair.
 - `{string} [id]` \[Optional\] ID for the generated key.
 - `{string} [controller]` \[Optional\] Controller URI or DID to initialize the
   generated key. (This will be used to generate `id` if it is not explicitly
@@ -226,6 +228,11 @@ const keyPair = await MldsaMultikey.generate({ algorithm: 'ML-DSA-65', seed })
 
 Do not use the same seed for more than one parameter set, or for a key of
 another algorithm. Derive a separate seed for each.
+
+The caller is responsible for this separation. The `@interop` did CLI is one
+example. It derives each ML-DSA seed with HKDF-SHA256, an empty salt, 32 bytes
+of output, and the info string `ml-dsa-44-key-derivation`,
+`ml-dsa-65-key-derivation` or `ml-dsa-87-key-derivation`.
 
 See [Algorithms and parameter sets](#algorithms-and-parameter-sets) for how to
 choose between them.

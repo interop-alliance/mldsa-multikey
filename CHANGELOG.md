@@ -1,5 +1,12 @@
 # @interop/mldsa-multikey ChangeLog
 
+## 2.4.1 - TBD
+
+### Changed
+
+- Document that a `generate()` seed is used directly as the FIPS 204 key
+  generation seed, and should not be reused across parameter sets or algorithms.
+
 ## 2.4.0 - 2026-12-13
 
 ### Added
