@@ -5,8 +5,8 @@
 import type {
   AbstractKeyPair,
   ILDContext,
-  IMultikeyDocument,
   IPublicJWK,
+  IPublicMultikey,
   ISigner,
   ISecretJWK
 } from '@interop/data-integrity-core'
@@ -54,7 +54,7 @@ export type MldsaJwk = {
  * A permissive, internal shape for a key document. Every field is optional, so
  * it can hold a partially built export or a key document that awaits
  * validation. It is not part of the public API. Consumers should use the strict
- * `IMultikeyDocument`, `IPublicMultikey` or `IMultikeyPair` types from
+ * `MldsaMultikeyDocument`, `IPublicMultikey` or `IMultikeyPair` types from
  * `@interop/data-integrity-core`.
  */
 export interface KeyDocument {
@@ -64,10 +64,21 @@ export interface KeyDocument {
   controller?: string
   revoked?: string
   publicKeyMultibase?: string
+  // the 32-byte seed, with a `-priv-seed` multicodec header
+  secretSeedMultibase?: string
+  // the expanded secret key; accepted on input only so it can be rejected
   secretKeyMultibase?: string
   // present on `JsonWebKey` documents; the import path checks for an AKP JWK
   // `MldsaJwk` is the looser AKP type that `toJwk()` returns
   publicKeyJwk?: IPublicJWK | ISecretJWK | MldsaJwk
+}
+
+/**
+ * A serialized ML-DSA Multikey. The secret key, when present, is the 32-byte
+ * seed in `secretSeedMultibase`.
+ */
+export type MldsaMultikeyDocument = IPublicMultikey & {
+  secretSeedMultibase?: string
 }
 
 /**
@@ -107,14 +118,14 @@ export interface KeyPairExportOptions {
  */
 export interface MldsaKeyPair extends AbstractKeyPair, ImportedKeyPair {
   publicKeyMultibase: string
-  secretKeyMultibase?: string
+  secretSeedMultibase?: string
   export(
     options?: KeyPairExportOptions & { raw?: false }
-  ): Promise<IMultikeyDocument>
+  ): Promise<MldsaMultikeyDocument>
   export(options: KeyPairExportOptions & { raw: true }): Promise<RawKeyExport>
   export(
     options: KeyPairExportOptions
-  ): Promise<RawKeyExport | IMultikeyDocument>
+  ): Promise<RawKeyExport | MldsaMultikeyDocument>
   /**
    * Returns a signer identified under the key's own `did:key`. The signer's
    * `id` is `did:key:<publicKeyMultibase>#vm`. The key pair is not modified.

@@ -27,6 +27,6 @@ export async function toMultikey({
     controller: keyPair.controller,
     revoked: keyPair.revoked,
     publicKeyMultibase: keyPair.publicKeyMultibase,
-    secretKeyMultibase: keyPair.secretKeyMultibase
+    secretSeedMultibase: keyPair.secretSeedMultibase
   }
 }

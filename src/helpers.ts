@@ -5,10 +5,9 @@ import {
   ALGORITHM,
   MLDSA_PARAMS,
   MULTIBASE_BASE58_HEADER,
-  MULTIBASE_BASE64URL_HEADER,
   isSupportedAlgorithm
 } from './constants.js'
-import { base58btc as base58, base64url } from './baseX.js'
+import { base58btc as base58, decodeMultibase } from './baseX.js'
 import { sha256 } from '@noble/hashes/sha2.js'
 import type { MldsaAlgorithm } from './types.js'
 
@@ -104,7 +103,7 @@ export function setSecretKeySeedHeader({
 }
 
 /**
- * Creates a key id fragment from a base64url multibase-encoded public key.
+ * Creates a key id fragment from a multibase-encoded public key.
  * The fragment is a base58btc-encoded multihash.
  *
  * @param options {object}
@@ -118,12 +117,10 @@ export function publicKeyMultibaseToKeyId({
   publicKeyMultibase: string
 }): string {
   // strip multibase header and decode to get multicodec-prefixed key bytes
-  if (publicKeyMultibase[0] !== MULTIBASE_BASE64URL_HEADER) {
-    throw new TypeError(
-      '"publicKeyMultibase" must use the base64url multibase encoding.'
-    )
-  }
-  const multikey = base64url.decode(publicKeyMultibase.slice(1))
+  const multikey = decodeMultibase({
+    multibase: publicKeyMultibase,
+    name: 'publicKeyMultibase'
+  })
   // strip 2-byte multicodec header to get raw public key bytes
   const publicKeyBytes = multikey.subarray(2)
   return publicKeyBytesToKeyId({ publicKeyBytes })

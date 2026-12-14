@@ -4,12 +4,12 @@
 import { base58, base64urlnopad as base64url } from '@scure/base'
 import { beforeAll, expect, it } from 'vitest'
 import * as MldsaMultikey from '../../src/index.js'
+import type { ISigner, IVerifier } from '@interop/data-integrity-core'
 import type {
-  IMultikeyPair,
-  ISigner,
-  IVerifier
-} from '@interop/data-integrity-core'
-import type { MldsaAlgorithm, MldsaKeyPair } from '../../src/index.js'
+  MldsaAlgorithm,
+  MldsaKeyPair,
+  MldsaMultikeyDocument
+} from '../../src/index.js'
 import { exportKeyPair } from '../../src/serialize.js'
 import { sha256 } from '@noble/hashes/sha2.js'
 import { stringToUint8Array } from './text-encoder.js'
@@ -19,7 +19,7 @@ export function testSignVerify({
   serializedKeyPair
 }: {
   id: string
-  serializedKeyPair: IMultikeyPair
+  serializedKeyPair: MldsaMultikeyDocument
 }) {
   let signer: ISigner
   let verifier: IVerifier
@@ -73,7 +73,7 @@ export function testAlgorithm({
   serializedKeyPair,
   keyType
 }: {
-  serializedKeyPair: IMultikeyPair
+  serializedKeyPair: MldsaMultikeyDocument
   keyType: MldsaAlgorithm
 }) {
   it('signer() instance should export proper algorithm', async () => {
@@ -122,7 +122,7 @@ export function testGenerate({
       throw new Error('Expected a key pair.')
     }
     expect(keyPair).toHaveProperty('publicKeyMultibase')
-    expect(keyPair).toHaveProperty('secretKeyMultibase')
+    expect(keyPair).toHaveProperty('secretSeedMultibase')
     expect(keyPair).toHaveProperty('publicKey')
     expect(keyPair.publicKey).toHaveProperty('algorithm')
     expect(keyPair).toHaveProperty('secretKey')
@@ -132,10 +132,10 @@ export function testGenerate({
     expect(keyPair).toHaveProperty('verifier')
     // keys use base64url multibase (u prefix)
     expect(keyPair.publicKeyMultibase[0]).toBe('u')
-    const secretKeyMultibase = keyPair.secretKeyMultibase as string
-    expect(secretKeyMultibase[0]).toBe('u')
+    const secretSeedMultibase = keyPair.secretSeedMultibase as string
+    expect(secretSeedMultibase[0]).toBe('u')
     const publicKeyBytes = base64url.decode(keyPair.publicKeyMultibase.slice(1))
-    const secretKeyBytes = base64url.decode(secretKeyMultibase.slice(1))
+    const secretKeyBytes = base64url.decode(secretSeedMultibase.slice(1))
     expect(
       publicKeyBytes.length,
       `Expected publicKey byte length to be ${publicKeyByteLength}.`
@@ -157,14 +157,14 @@ export function testExport({ keyType }: { keyType: MldsaAlgorithm }) {
     const keyPairExported = (await keyPair.export({
       publicKey: true,
       secretKey: true
-    })) as IMultikeyPair
+    })) as MldsaMultikeyDocument
 
     const expectedProperties = [
       'id',
       'type',
       'controller',
       'publicKeyMultibase',
-      'secretKeyMultibase'
+      'secretSeedMultibase'
     ] as const
     for (const property of expectedProperties) {
       expect(keyPairExported).toHaveProperty(property)
@@ -185,7 +185,7 @@ export function testExport({ keyType }: { keyType: MldsaAlgorithm }) {
     })
     const keyPairExported = await keyPair.export({ publicKey: true })
 
-    expect(keyPairExported).not.toHaveProperty('secretKeyMultibase')
+    expect(keyPairExported).not.toHaveProperty('secretSeedMultibase')
     expect(keyPairExported).toHaveProperty('publicKeyMultibase')
     expect(keyPairExported).toHaveProperty(
       'id',
@@ -208,7 +208,7 @@ export function testExport({ keyType }: { keyType: MldsaAlgorithm }) {
       includeContext: true
     })
 
-    expect(keyPairExported).not.toHaveProperty('secretKeyMultibase')
+    expect(keyPairExported).not.toHaveProperty('secretSeedMultibase')
   })
 
   it('should export raw public key', async () => {
@@ -236,7 +236,7 @@ export function testExport({ keyType }: { keyType: MldsaAlgorithm }) {
       publicKey: publicKey as Uint8Array,
       secretKey
     })
-    expect(imported.secretKeyMultibase).toBe(keyPair.secretKeyMultibase)
+    expect(imported.secretSeedMultibase).toBe(keyPair.secretSeedMultibase)
   })
 }
 
@@ -244,7 +244,7 @@ export function testFrom({
   serializedKeyPair,
   id
 }: {
-  serializedKeyPair: IMultikeyPair
+  serializedKeyPair: MldsaMultikeyDocument
   id: string
 }) {
   it('should auto-set key.id based on controller', async () => {
@@ -369,9 +369,9 @@ export function testRaw({ keyType }: { keyType: MldsaAlgorithm }) {
   it('should import raw secret key', async () => {
     const keyPair = await MldsaMultikey.generate({ algorithm: keyType })
 
-    // get the seed from secretKeyMultibase (strip multibase + 2-byte header)
+    // get the seed from secretSeedMultibase (strip multibase + 2-byte header)
     const seed = base64url
-      .decode((keyPair.secretKeyMultibase as string).slice(1))
+      .decode((keyPair.secretSeedMultibase as string).slice(1))
       .slice(2)
     expect(seed.length).toBe(32)
     const { publicKey } = await keyPair.export({ publicKey: true, raw: true })

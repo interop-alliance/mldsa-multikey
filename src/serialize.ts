@@ -7,22 +7,19 @@ import {
   MULTIKEY_TYPE,
   isSupportedAlgorithm
 } from './constants.js'
-import { base64url } from './baseX.js'
+import { base64url, decodeMultibase } from './baseX.js'
 import {
   assertKeyPairMatch,
   importKey,
   publicKeyFromSecretKey
 } from './mldsa.js'
-import type {
-  IMultikeyDocument,
-  IPublicJWK,
-  ISecretJWK
-} from '@interop/data-integrity-core'
+import type { IPublicJWK, ISecretJWK } from '@interop/data-integrity-core'
 import type {
   ImportedKeyPair,
   KeyDocument,
   MldsaAlgorithm,
   MldsaJwk,
+  MldsaMultikeyDocument,
   MldsaPublicKey,
   MldsaSecretKey
 } from './types.js'
@@ -41,7 +38,7 @@ import {
  * @param [options.secretKey] {boolean} Whether to include the secret key.
  * @param [options.publicKey] {boolean} Whether to include the public key.
  * @param [options.includeContext] {boolean} Whether to include `@context`.
- * @returns {Promise<IMultikeyDocument>} The serialized key pair.
+ * @returns {Promise<MldsaMultikeyDocument>} The serialized key pair.
  */
 export async function exportKeyPair({
   keyPair,
@@ -53,7 +50,7 @@ export async function exportKeyPair({
   secretKey?: boolean
   publicKey?: boolean
   includeContext?: boolean
-}): Promise<IMultikeyDocument> {
+}): Promise<MldsaMultikeyDocument> {
   if (!(publicKey || secretKey)) {
     throw new TypeError(
       'Export requires specifying either "publicKey" or "secretKey".'
@@ -78,13 +75,13 @@ export async function exportKeyPair({
   }
 
   if (secretKey && keyPair.secretKey) {
-    exported.secretKeyMultibase = secretKeyToMultibase({
+    exported.secretSeedMultibase = secretKeyToMultibase({
       key: keyPair.secretKey
     })
   }
 
   // callers request the public key by default, so `publicKeyMultibase` is set
-  return exported as IMultikeyDocument
+  return exported as MldsaMultikeyDocument
 }
 
 /**
@@ -94,7 +91,9 @@ export async function exportKeyPair({
  * @param [options.id] {string} The key id.
  * @param [options.controller] {string} The key controller.
  * @param [options.revoked] {string} The timestamp of when the key was revoked.
- * @param [options.secretKeyMultibase] {string} The multibase secret key seed.
+ * @param [options.secretSeedMultibase] {string} The multibase secret key seed.
+ * @param [options.secretKeyMultibase] {string} The multibase expanded secret
+ *   key. It is ignored when a seed is given, and rejected otherwise.
  * @param options.publicKeyMultibase {string} The multibase public key.
  * @returns {Promise<ImportedKeyPair>} The imported key pair.
  */
@@ -102,6 +101,7 @@ export async function importKeyPair({
   id,
   controller,
   revoked,
+  secretSeedMultibase,
   secretKeyMultibase,
   publicKeyMultibase
 }: KeyDocument): Promise<ImportedKeyPair> {
@@ -114,16 +114,11 @@ export async function importKeyPair({
     keyPair.revoked = revoked
   }
 
-  // import public key
-  if (!(
-    typeof publicKeyMultibase === 'string' &&
-    publicKeyMultibase[0] === MULTIBASE_BASE64URL_HEADER
-  )) {
-    throw new TypeError(
-      '"publicKeyMultibase" must be a multibase, base64url-encoded string.'
-    )
-  }
-  const publicMultikey = base64url.decode(publicKeyMultibase.slice(1))
+  // import public key, which may use any supported multibase encoding
+  const publicMultikey = decodeMultibase({
+    multibase: publicKeyMultibase,
+    name: 'publicKeyMultibase'
+  })
 
   // check multikey header for a known ML-DSA value
   const algorithm = findAlgorithmByHeader({
@@ -141,17 +136,20 @@ export async function importKeyPair({
     algorithm
   })
 
+  // the expanded secret key cannot be turned back into a seed
+  if (!secretSeedMultibase && secretKeyMultibase) {
+    throw new TypeError(
+      'An expanded "secretKeyMultibase" is not supported. ' +
+        'Use "secretSeedMultibase".'
+    )
+  }
+
   // import secret key (always seed format)
-  if (secretKeyMultibase) {
-    if (!(
-      typeof secretKeyMultibase === 'string' &&
-      secretKeyMultibase[0] === MULTIBASE_BASE64URL_HEADER
-    )) {
-      throw new TypeError(
-        '"secretKeyMultibase" must be a multibase, base64url-encoded string.'
-      )
-    }
-    const secretMultikey = base64url.decode(secretKeyMultibase.slice(1))
+  if (secretSeedMultibase) {
+    const secretMultikey = decodeMultibase({
+      multibase: secretSeedMultibase,
+      name: 'secretSeedMultibase'
+    })
 
     _ensureMultikeyHeadersMatch({
       secretMultikey,
