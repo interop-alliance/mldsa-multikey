@@ -25,7 +25,7 @@ For use with:
 See also (related specs):
 
 - [Verifiable Credential Data Integrity](https://www.w3.org/TR/vc-data-integrity-1.1/)
-- [Quantum Resistant Cryptosuites](https://www.w3.org/TR/quantum-resistant-cryptosuites-1.0/)
+- [Quantum Resistant Cryptosuites](https://www.w3.org/TR/vc-di-quantum-resistant-1.0/)
 
 ### Differences from upstream
 
@@ -151,7 +151,13 @@ least as hard as an AES-192 key search, and Category 5 as an AES-256 key search.
 
 The names are also exported as the `ALGORITHM` constant (`ALGORITHM.MLDSA44`,
 `ALGORITHM.MLDSA65`, `ALGORITHM.MLDSA87`). `Object.values(ALGORITHM)` lists the
-supported sets.
+supported sets. `isSupportedAlgorithm(name)` reports whether a string is one of
+them.
+
+The two-byte multicodec header of each set's public key is exported as
+`MULTICODEC_MLDSA44_PUBLIC_KEY_HEADER`, `MULTICODEC_MLDSA65_PUBLIC_KEY_HEADER`
+and `MULTICODEC_MLDSA87_PUBLIC_KEY_HEADER`. A decoded `publicKeyMultibase`
+starts with the header of its parameter set.
 
 A key pair works with one parameter set only. A signature made with one set does
 not verify under a key from another.

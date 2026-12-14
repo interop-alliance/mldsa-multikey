@@ -1,5 +1,15 @@
 # @interop/mldsa-multikey ChangeLog
 
+## 2.3.0 - TBD
+
+### Added
+
+- Export `isSupportedAlgorithm()`, which reports whether a string names a
+  supported ML-DSA parameter set.
+- Export the public key multicodec headers
+  `MULTICODEC_MLDSA44_PUBLIC_KEY_HEADER`, `MULTICODEC_MLDSA65_PUBLIC_KEY_HEADER`
+  and `MULTICODEC_MLDSA87_PUBLIC_KEY_HEADER`.
+
 ## 2.2.0 - 2026-12-13
 
 ### Added

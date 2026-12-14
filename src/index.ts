@@ -3,6 +3,10 @@
  */
 import {
   ALGORITHM,
+  isSupportedAlgorithm,
+  MULTICODEC_MLDSA44_PUBLIC_KEY_HEADER,
+  MULTICODEC_MLDSA65_PUBLIC_KEY_HEADER,
+  MULTICODEC_MLDSA87_PUBLIC_KEY_HEADER,
   MULTIKEY_CONTEXT_V1_URL,
   MULTIKEY_TYPE
 } from './constants.js'
@@ -42,7 +46,14 @@ import type {
   RawKeyExport
 } from './types.js'
 
-export { ALGORITHM, publicKeyMultibaseToKeyId }
+export {
+  ALGORITHM,
+  isSupportedAlgorithm,
+  MULTICODEC_MLDSA44_PUBLIC_KEY_HEADER,
+  MULTICODEC_MLDSA65_PUBLIC_KEY_HEADER,
+  MULTICODEC_MLDSA87_PUBLIC_KEY_HEADER,
+  publicKeyMultibaseToKeyId
+}
 
 /**
  * The prefix of a did:key identifier.

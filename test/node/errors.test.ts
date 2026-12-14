@@ -88,6 +88,24 @@ describe('helpers', () => {
     ).toThrow('"publicKeyMultibase" has unsupported multibase header "?".')
   })
 
+  it('exports isSupportedAlgorithm and the public key headers', async () => {
+    expect(MldsaMultikey.isSupportedAlgorithm('ML-DSA-65')).toBe(true)
+    expect(MldsaMultikey.isSupportedAlgorithm('ml-dsa-65')).toBe(false)
+    expect(MldsaMultikey.isSupportedAlgorithm(undefined)).toBe(false)
+    const headers = {
+      'ML-DSA-44': MldsaMultikey.MULTICODEC_MLDSA44_PUBLIC_KEY_HEADER,
+      'ML-DSA-65': MldsaMultikey.MULTICODEC_MLDSA65_PUBLIC_KEY_HEADER,
+      'ML-DSA-87': MldsaMultikey.MULTICODEC_MLDSA87_PUBLIC_KEY_HEADER
+    } as const
+    for (const [algorithm, header] of Object.entries(headers)) {
+      const keyPair = await MldsaMultikey.generate({
+        algorithm: algorithm as MldsaMultikey.MldsaAlgorithm
+      })
+      const bytes = base64url.decode(keyPair.publicKeyMultibase.slice(1))
+      expect(bytes.slice(0, 2)).toEqual(header)
+    }
+  })
+
   it('derives the same key id from multibase and raw bytes', async () => {
     const keyPair = await MldsaMultikey.generate()
     const { publicKey } = await keyPair.export({ publicKey: true, raw: true })
