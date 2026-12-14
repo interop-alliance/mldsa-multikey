@@ -42,7 +42,7 @@ import type {
   RawKeyExport
 } from './types.js'
 
-export { ALGORITHM }
+export { ALGORITHM, publicKeyMultibaseToKeyId }
 
 /**
  * The prefix of a did:key identifier.

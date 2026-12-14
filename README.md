@@ -305,6 +305,17 @@ compared, so the did:key may use another multibase encoding than the key, such
 as base58btc. For any other controller, the derived `id` fragment is a
 base58btc-encoded SHA-256 multihash of the public key (`#zQm...`).
 
+The same fragment is available from `publicKeyMultibaseToKeyId()`. It is a short
+identifier for a key whose `publicKeyMultibase` is too long to use directly,
+such as in a file name.
+
+```js
+import { publicKeyMultibaseToKeyId } from '@interop/mldsa-multikey'
+
+publicKeyMultibaseToKeyId({ publicKeyMultibase: keyPair.publicKeyMultibase })
+// 'zQm...'
+```
+
 ### Creating a verifier function
 
 In order to verify a cryptographic signature, you need to create a `verify`

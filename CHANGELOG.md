@@ -1,5 +1,12 @@
 # @interop/mldsa-multikey ChangeLog
 
+## 2.1.0 - TBD
+
+### Added
+
+- Export `publicKeyMultibaseToKeyId()`, which derives the short `zQm...` key id
+  fragment from a `publicKeyMultibase`.
+
 ## 2.0.1 - 2026-12-13
 
 ### Added
