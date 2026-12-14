@@ -69,12 +69,12 @@ export async function exportKeyPair(
 }
 
 // imports key pair
-export function importKeyPair({
+export async function importKeyPair({
   id,
   controller,
   secretKeyMultibase,
   publicKeyMultibase
-}: SerializedMultikey): ImportedKeyPair {
+}: SerializedMultikey): Promise<ImportedKeyPair> {
   if (!publicKeyMultibase) {
     throw new TypeError('The "publicKeyMultibase" property is required.')
   }
@@ -106,7 +106,7 @@ export function importKeyPair({
   const rawPublicKey = publicMultikey.subarray(2)
 
   const algorithm = getAlgorithmFromPublicMultikey({ publicMultikey })
-  keyPair.publicKey = importKey({
+  keyPair.publicKey = await importKey({
     format: 'raw-public',
     keyData: rawPublicKey,
     algorithm
@@ -127,7 +127,7 @@ export function importKeyPair({
     _ensureMultikeyHeadersMatch({ secretMultikey, publicMultikey })
 
     // strip 2-byte header to get seed bytes, then expand
-    keyPair.secretKey = importKey({
+    keyPair.secretKey = await importKey({
       format: 'raw-seed',
       keyData: secretMultikey.subarray(2),
       algorithm

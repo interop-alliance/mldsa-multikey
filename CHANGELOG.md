@@ -2,6 +2,13 @@
 
 ## 2.0.0 - TBD
 
+### Added
+
+- Use native WebCrypto ML-DSA in browsers that support it. Other browsers load
+  the JavaScript implementation on demand.
+- React Native support, via the `react-native` field in `package.json`. Requires
+  the `react-native-get-random-values` polyfill (optional `peerDependency`).
+
 ### Changed
 
 - **BREAKING**: Require Node.js >= 24.
@@ -9,6 +16,12 @@
 - Convert source to TypeScript; publish built `dist/` with type declarations.
 - Use `@scure/base` for base58 and base64url encoding.
 - Upgrade `@noble/post-quantum` to 0.8.0 and `@noble/hashes` to 2.5.0.
+- **BREAKING**: `MldsaSecretKey` objects hold only the 32-byte seed
+  (`_seedBytes`). The expanded secret key bytes (`_keyBytes`) are no longer
+  stored on the key object.
+- **BREAKING**: `export({ secretKey: true, raw: true })` returns the 32-byte
+  seed instead of the expanded secret key. The result can be passed to
+  `fromRaw()`.
 - Switch to pnpm, vitest and playwright; adopt eslint 10 and prettier 3.
 
 ## 1.0.0 - 2026-05-26

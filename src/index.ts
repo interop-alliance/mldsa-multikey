@@ -49,7 +49,7 @@ export async function generate({
   controller?: string
   algorithm?: MldsaAlgorithm
 } = {}): Promise<MldsaKeyPair> {
-  const keyPair = generateKey({ algorithm })
+  const keyPair = await generateKey({ algorithm })
   const keyPairInterface = await _createKeyPairInterface({ keyPair })
   await keyPairInterface.export({ publicKey: true })
   if (controller && !id) {
@@ -138,7 +138,7 @@ export async function fromJwk(
   }
   if (secretKey && jwk.priv) {
     // import the JWK to get the expanded secret key bytes, then encode
-    const key = importKey({ format: 'jwk', keyData: jwk, algorithm })
+    const key = await importKey({ format: 'jwk', keyData: jwk, algorithm })
     multikey.secretKeyMultibase = secretKeyToMultibase({
       key: key as MldsaSecretKey
     })
@@ -158,7 +158,7 @@ export async function toJwk(
 ): Promise<MldsaJwk> {
   let keyPair = keyPairInput as ImportedKeyPair
   if (!keyPair?.publicKey?.algorithm) {
-    keyPair = importKeyPair(keyPairInput as SerializedMultikey)
+    keyPair = await importKeyPair(keyPairInput as SerializedMultikey)
   }
   const useSecretKey = secretKey && !!keyPair.secretKey
   if (useSecretKey) {
@@ -188,7 +188,7 @@ export async function fromRaw(
   if (!(publicKey instanceof Uint8Array)) {
     throw new TypeError('"publicKey" must be a Uint8Array.')
   }
-  const pubKey = importKey({
+  const pubKey = await importKey({
     format: 'raw-public',
     keyData: publicKey,
     algorithm
@@ -202,7 +202,7 @@ export async function fromRaw(
   }
   if (secretKey) {
     // secretKey must be the 32-byte seed
-    const secKey = importKey({
+    const secKey = await importKey({
       format: 'raw-seed',
       keyData: secretKey,
       algorithm
@@ -220,7 +220,7 @@ async function _createKeyPairInterface({
 }): Promise<MldsaKeyPair> {
   let keyPair = keyPairInput as ImportedKeyPair
   if (!keyPair?.publicKey?.algorithm) {
-    keyPair = importKeyPair(keyPairInput as SerializedMultikey)
+    keyPair = await importKeyPair(keyPairInput as SerializedMultikey)
   }
   const exportFn = async ({
     publicKey = true,
@@ -235,8 +235,9 @@ async function _createKeyPairInterface({
         result.publicKey = toPublicKeyBytes({ jwk })
       }
       if (secretKey) {
+        // the 32-byte seed, as accepted by `fromRaw()`
         result.secretKey = new Uint8Array(
-          (keyPair.secretKey as MldsaSecretKey)._keyBytes
+          (keyPair.secretKey as MldsaSecretKey)._seedBytes
         )
       }
       return result
