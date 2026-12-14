@@ -21,6 +21,8 @@ import {
   publicKeyToMultibase,
   secretKeyToMultibase
 } from './serialize.js'
+import { decodeMultibase } from './baseX.js'
+import { equalBytes } from '@noble/post-quantum/utils.js'
 import { publicKeyMultibaseToKeyId } from './helpers.js'
 import { toMultikey } from './translators.js'
 import type {
@@ -41,6 +43,11 @@ import type {
 } from './types.js'
 
 export { ALGORITHM }
+
+/**
+ * The prefix of a did:key identifier.
+ */
+const DID_KEY_PREFIX = 'did:key:'
 
 export type {
   ImportedKeyPair,
@@ -271,8 +278,9 @@ async function _fromKeys(keyPair: ImportedKeyPair): Promise<MldsaKeyPair> {
 
 /**
  * Derives a key id from a controller and a public key. If the controller is
- * the key's own did:key, the fragment is `vm`. Otherwise the fragment is a
- * base58btc-encoded SHA-256 multihash of the public key.
+ * the key's own did:key, in any supported multibase encoding, the fragment is
+ * `vm`. Otherwise the fragment is a base58btc-encoded SHA-256 multihash of the
+ * public key.
  *
  * @param options {object}
  * @param options.controller {string} The key controller.
@@ -287,10 +295,48 @@ function _deriveKeyId({
   controller: string
   publicKeyMultibase: string
 }): string {
-  if (controller === `did:key:${publicKeyMultibase}`) {
+  if (_isOwnDidKey({ controller, publicKeyMultibase })) {
     return `${controller}#vm`
   }
   return `${controller}#${publicKeyMultibaseToKeyId({ publicKeyMultibase })}`
+}
+
+/**
+ * Reports whether a controller is the did:key of a public key. The key bytes
+ * are compared, so the did:key and the public key may use different multibase
+ * encodings.
+ *
+ * @param options {object}
+ * @param options.controller {string} The key controller.
+ * @param options.publicKeyMultibase {string} The multibase-encoded Multikey
+ *   public key.
+ * @returns {boolean} Whether the controller is the key's own did:key.
+ */
+function _isOwnDidKey({
+  controller,
+  publicKeyMultibase
+}: {
+  controller: string
+  publicKeyMultibase: string
+}): boolean {
+  if (!controller.startsWith(DID_KEY_PREFIX)) {
+    return false
+  }
+  const publicMultikey = decodeMultibase({
+    multibase: publicKeyMultibase,
+    name: 'publicKeyMultibase'
+  })
+  let controllerMultikey
+  try {
+    controllerMultikey = decodeMultibase({
+      multibase: controller.slice(DID_KEY_PREFIX.length),
+      name: 'controller'
+    })
+  } catch {
+    // a did:key that does not decode is not the did:key of this key
+    return false
+  }
+  return equalBytes(controllerMultikey, publicMultikey)
 }
 
 /**
