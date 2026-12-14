@@ -9,7 +9,11 @@ import {
 } from './constants.js'
 import { base64url } from './baseX.js'
 import { importKey } from './mldsa.js'
-import type { IMultikeyDocument } from '@interop/data-integrity-core'
+import type {
+  IMultikeyDocument,
+  IPublicJWK,
+  ISecretJWK
+} from '@interop/data-integrity-core'
 import type {
   ImportedKeyPair,
   KeyDocument,
@@ -154,6 +158,24 @@ export async function importKeyPair({
 }
 
 /**
+ * Asserts that a JWK has the "AKP" key type and a supported ML-DSA algorithm.
+ * Throws if it does not.
+ *
+ * @param jwk {IPublicJWK | ISecretJWK | MldsaJwk} The JWK to check.
+ * @returns {void}
+ */
+export function assertMldsaJwk(
+  jwk: IPublicJWK | ISecretJWK | MldsaJwk
+): asserts jwk is MldsaJwk & { alg: MldsaAlgorithm } {
+  if (jwk?.kty !== 'AKP') {
+    throw new TypeError('"jwk.kty" must be "AKP".')
+  }
+  if (!isSupportedAlgorithm(jwk.alg)) {
+    throw new TypeError(`Unsupported JWK alg "${jwk.alg}".`)
+  }
+}
+
+/**
  * Imports the public key of a JWK.
  *
  * @param options {object}
@@ -165,12 +187,7 @@ export async function publicKeyFromJwk({
 }: {
   jwk: MldsaJwk
 }): Promise<MldsaPublicKey> {
-  if (jwk?.kty !== 'AKP') {
-    throw new TypeError('"jwk.kty" must be "AKP".')
-  }
-  if (!isSupportedAlgorithm(jwk.alg)) {
-    throw new TypeError(`Unsupported JWK alg "${jwk.alg}".`)
-  }
+  assertMldsaJwk(jwk)
   return importKey({
     format: 'raw-public',
     keyData: base64url.decode(jwk.pub as string),

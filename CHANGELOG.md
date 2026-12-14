@@ -29,13 +29,16 @@
   seed instead of the expanded secret key. The result can be passed to
   `fromRaw()`.
 - Switch to pnpm, vitest and playwright; adopt eslint 10 and prettier 3.
-- **BREAKING**: Use the shared types from `@interop/data-integrity-core`.
+- **BREAKING**: Use the shared types from `@interop/data-integrity-core@8.13.0`.
   `signer()` returns `ISigner`, `verifier()` returns `IVerifier` and `export()`
   returns `IMultikeyDocument`. The `Signer`, `Verifier` and `SerializedMultikey`
   types are no longer exported.
 - `MldsaKeyPair` extends `AbstractKeyPair`, and gains the `fingerprint()` and
   `verifyFingerprint()` methods.
 - **BREAKING**: `signer()` throws if the key pair has no `id`.
+- **BREAKING**: When the `controller` is the key's own did:key
+  (`did:key:<publicKeyMultibase>`), the derived key `id` uses the `#vm`
+  fragment.
 
 ### Fixed
 

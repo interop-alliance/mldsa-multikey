@@ -66,6 +66,7 @@ export interface KeyDocument {
   publicKeyMultibase?: string
   secretKeyMultibase?: string
   // present on `JsonWebKey` documents; the import path checks for an AKP JWK
+  // `MldsaJwk` is the looser AKP type that `toJwk()` returns
   publicKeyJwk?: IPublicJWK | ISecretJWK | MldsaJwk
 }
 
