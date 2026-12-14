@@ -400,6 +400,57 @@ describe('factory', () => {
     expect(await keyPair.verifier().verify({ data, signature })).toBe(true)
   })
 
+  it('derives a #vm key id when the controller is the did:key of the key', async () => {
+    const { publicKeyMultibase, secretKeyMultibase } =
+      await MldsaMultikey.generate()
+    const controller = `did:key:${publicKeyMultibase}`
+
+    const fromMultikey = await MldsaMultikey.from({
+      key: { type: 'Multikey', controller, publicKeyMultibase }
+    })
+    expect(fromMultikey.id).toBe(`${controller}#vm`)
+
+    const jwk = await MldsaMultikey.toJwk({ keyPair: fromMultikey })
+    const fromJwk = await MldsaMultikey.fromJwk({ jwk, controller })
+    expect(fromJwk.id).toBe(`${controller}#vm`)
+
+    const signingKeyPair = await MldsaMultikey.from({
+      key: {
+        type: 'Multikey',
+        controller,
+        publicKeyMultibase,
+        secretKeyMultibase
+      }
+    })
+    expect(signingKeyPair.signer().id).toBe(signingKeyPair.didKeySigner().id)
+  })
+
+  it('keeps the key id of an imported key document', async () => {
+    const { publicKeyMultibase, secretKeyMultibase } =
+      await MldsaMultikey.generate()
+    const id =
+      'did:example:1234#zQmaLUyGDDX2i8mW4gn76k5xn5dhumXpDM6tjdjV4pRinU6'
+    const keyPair = await MldsaMultikey.from({
+      key: {
+        id,
+        type: 'Multikey',
+        controller: 'did:example:1234',
+        publicKeyMultibase,
+        secretKeyMultibase
+      }
+    })
+    expect(keyPair.id).toBe(id)
+    expect(keyPair.signer().id).toBe(id)
+    expect((await keyPair.export({ publicKey: true })).id).toBe(id)
+  })
+
+  it('derives a multihash key id for the did:key of another key', async () => {
+    const other = await MldsaMultikey.generate()
+    const controller = `did:key:${other.publicKeyMultibase}`
+    const keyPair = await MldsaMultikey.generate({ controller })
+    expect(keyPair.id?.startsWith(`${controller}#zQm`)).toBe(true)
+  })
+
   // the did:key prefix of each parameter set, per the did:key specification
   it.each([
     ['ML-DSA-44', 'did:key:ukC'],

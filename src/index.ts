@@ -9,13 +9,14 @@ import {
 import { createSigner, createVerifier } from './factory.js'
 import { exportKeyAsJwk, generateKey, importKey } from './mldsa.js'
 import {
+  assertMldsaJwk,
   exportKeyPair,
   importKeyPair,
   publicKeyFromJwk,
   publicKeyToMultibase,
   secretKeyToMultibase
 } from './serialize.js'
-import { publicKeyBytesToKeyId, publicKeyMultibaseToKeyId } from './helpers.js'
+import { publicKeyMultibaseToKeyId } from './helpers.js'
 import { toMultikey } from './translators.js'
 import type {
   IKeyPair,
@@ -88,15 +89,16 @@ export async function from({
   let multikey: KeyDocument = { ...key }
   if (multikey.type !== MULTIKEY_TYPE) {
     // attempt loading from JWK if `publicKeyJwk` is present
-    if (multikey.publicKeyJwk) {
+    const { publicKeyJwk } = multikey
+    if (publicKeyJwk) {
+      assertMldsaJwk(publicKeyJwk)
       let id
       let controller
       if (multikey.type === 'JsonWebKey') {
         ;({ id, controller } = multikey)
       }
       return fromJwk({
-        // `fromJwk` checks that this is an AKP JWK
-        jwk: multikey.publicKeyJwk as MldsaJwk,
+        jwk: publicKeyJwk,
         secretKey: false,
         id,
         controller
@@ -115,9 +117,10 @@ export async function from({
   }
 
   if (multikey.controller && !multikey.id) {
-    multikey.id = `${multikey.controller}#${publicKeyMultibaseToKeyId({
+    multikey.id = _deriveKeyId({
+      controller: multikey.controller,
       publicKeyMultibase: multikey.publicKeyMultibase as string
-    })}`
+    })
   }
 
   _assertMultikey(multikey)
@@ -244,11 +247,36 @@ export async function fromRaw({
 async function _fromKeys(keyPair: ImportedKeyPair): Promise<MldsaKeyPair> {
   let { id } = keyPair
   if (keyPair.controller && !id) {
-    id = `${keyPair.controller}#${publicKeyBytesToKeyId({
-      publicKeyBytes: keyPair.publicKey._keyBytes
-    })}`
+    id = _deriveKeyId({
+      controller: keyPair.controller,
+      publicKeyMultibase: publicKeyToMultibase({ key: keyPair.publicKey })
+    })
   }
   return _createKeyPairInterface({ keyPair: { ...keyPair, id } })
+}
+
+/**
+ * Derives a key id from a controller and a public key. If the controller is
+ * the key's own did:key, the fragment is `vm`. Otherwise the fragment is a
+ * base58btc-encoded SHA-256 multihash of the public key.
+ *
+ * @param options {object}
+ * @param options.controller {string} The key controller.
+ * @param options.publicKeyMultibase {string} The multibase-encoded Multikey
+ *   public key.
+ * @returns {string} The key id.
+ */
+function _deriveKeyId({
+  controller,
+  publicKeyMultibase
+}: {
+  controller: string
+  publicKeyMultibase: string
+}): string {
+  if (controller === `did:key:${publicKeyMultibase}`) {
+    return `${controller}#vm`
+  }
+  return `${controller}#${publicKeyMultibaseToKeyId({ publicKeyMultibase })}`
 }
 
 /**
