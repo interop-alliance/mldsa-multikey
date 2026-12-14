@@ -9,7 +9,14 @@ import type {
   Verifier
 } from './types.js'
 
-// exposes sign method
+/**
+ * Creates a signer that exposes a `sign` method.
+ *
+ * @param options {object}
+ * @param [options.id] {string} The key id.
+ * @param options.secretKey {MldsaSecretKey} The secret key to sign with.
+ * @returns {Signer} The signer.
+ */
 export function createSigner({
   id,
   secretKey
@@ -30,7 +37,14 @@ export function createSigner({
   }
 }
 
-// exposes verify method
+/**
+ * Creates a verifier that exposes a `verify` method.
+ *
+ * @param options {object}
+ * @param [options.id] {string} The key id.
+ * @param options.publicKey {MldsaPublicKey} The public key to verify with.
+ * @returns {Verifier} The verifier.
+ */
 export function createVerifier({
   id,
   publicKey

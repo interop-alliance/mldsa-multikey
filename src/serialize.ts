@@ -26,7 +26,16 @@ import {
   setSecretKeySeedHeader
 } from './helpers.js'
 
-// exports key pair
+/**
+ * Exports a key pair as a serialized Multikey.
+ *
+ * @param options {object}
+ * @param options.keyPair {Partial<ImportedKeyPair>} The key pair to export.
+ * @param [options.secretKey] {boolean} Whether to include the secret key.
+ * @param [options.publicKey] {boolean} Whether to include the public key.
+ * @param [options.includeContext] {boolean} Whether to include `@context`.
+ * @returns {Promise<SerializedMultikey>} The serialized key pair.
+ */
 export async function exportKeyPair(
   {
     keyPair,
@@ -68,7 +77,16 @@ export async function exportKeyPair(
   return exported
 }
 
-// imports key pair
+/**
+ * Imports a key pair from a serialized Multikey.
+ *
+ * @param options {SerializedMultikey} The serialized key pair.
+ * @param [options.id] {string} The key id.
+ * @param [options.controller] {string} The key controller.
+ * @param [options.secretKeyMultibase] {string} The multibase secret key seed.
+ * @param options.publicKeyMultibase {string} The multibase public key.
+ * @returns {Promise<ImportedKeyPair>} The imported key pair.
+ */
 export async function importKeyPair({
   id,
   controller,
@@ -137,6 +155,13 @@ export async function importKeyPair({
   return keyPair
 }
 
+/**
+ * Gets the raw public key bytes from a JWK.
+ *
+ * @param options {object}
+ * @param options.jwk {MldsaJwk} The JWK with the "AKP" key type.
+ * @returns {Uint8Array} The raw public key bytes.
+ */
 export function toPublicKeyBytes(
   { jwk }: { jwk: MldsaJwk } = {} as never
 ): Uint8Array {
@@ -146,6 +171,13 @@ export function toPublicKeyBytes(
   return base64url.decode(jwk.pub as string)
 }
 
+/**
+ * Encodes the public key of a JWK as a multibase Multikey string.
+ *
+ * @param options {object}
+ * @param options.jwk {MldsaJwk} The JWK with the "AKP" key type.
+ * @returns {string} The base64url multibase-encoded public key.
+ */
 export function toPublicKeyMultibase(
   { jwk }: { jwk: MldsaJwk } = {} as never
 ): string {
@@ -160,7 +192,13 @@ export function toPublicKeyMultibase(
   return MULTIBASE_BASE64URL_HEADER + base64url.encode(multikey)
 }
 
-// encodes a secret key as a multibase multikey string using the seed format
+/**
+ * Encodes a secret key as a multibase Multikey string using the seed format.
+ *
+ * @param options {object}
+ * @param options.key {MldsaSecretKey} The secret key.
+ * @returns {string} The base64url multibase-encoded secret key seed.
+ */
 export function secretKeyToMultibase(
   { key }: { key: MldsaSecretKey } = {} as never
 ): string {
@@ -171,7 +209,17 @@ export function secretKeyToMultibase(
   return MULTIBASE_BASE64URL_HEADER + base64url.encode(multikey)
 }
 
-// ensures public and secret key headers belong to the same algorithm
+/**
+ * Ensures that the public and secret key headers belong to the same algorithm.
+ * Throws if they do not.
+ *
+ * @param options {object}
+ * @param options.secretMultikey {Uint8Array} The multicodec-prefixed secret
+ *   key.
+ * @param options.publicMultikey {Uint8Array} The multicodec-prefixed public
+ *   key.
+ * @returns {void}
+ */
 function _ensureMultikeyHeadersMatch({
   secretMultikey,
   publicMultikey
@@ -189,7 +237,12 @@ function _ensureMultikeyHeadersMatch({
   }
 }
 
-// maps JWK alg string to ALGORITHM constant
+/**
+ * Maps a JWK `alg` string to the matching ALGORITHM constant.
+ *
+ * @param alg {string | undefined} The JWK `alg` value.
+ * @returns {MldsaAlgorithm} The ML-DSA parameter set name.
+ */
 function _algorithmFromAlg(alg: string | undefined): MldsaAlgorithm {
   if (alg === ALGORITHM.MLDSA44) {
     return ALGORITHM.MLDSA44

@@ -16,11 +16,24 @@ import type {
   MldsaSecretKey
 } from './types.js'
 
+/**
+ * The supported algorithm names.
+ */
 const ALGORITHMS: string[] = Object.values(ALGORITHM)
 
+/**
+ * The length of an ML-DSA secret key seed, in bytes.
+ */
 const SEED_BYTE_LENGTH = 32
 
-// Generates a new ML-DSA key pair from a random 32-byte seed.
+/**
+ * Generates a new ML-DSA key pair from a random 32-byte seed.
+ *
+ * @param options {object}
+ * @param options.algorithm {MldsaAlgorithm} The ML-DSA parameter set.
+ * @returns {Promise<{ publicKey: MldsaPublicKey, secretKey: MldsaSecretKey }>}
+ *   The generated key pair.
+ */
 export async function generateKey(
   { algorithm }: { algorithm: MldsaAlgorithm } = {} as never
 ): Promise<{
@@ -46,7 +59,14 @@ export async function generateKey(
   }
 }
 
-// Signs data using ML-DSA.
+/**
+ * Signs data using ML-DSA.
+ *
+ * @param options {object}
+ * @param options.secretKey {MldsaSecretKey} The secret key to sign with.
+ * @param options.data {Uint8Array} The data to sign.
+ * @returns {Promise<Uint8Array>} The signature bytes.
+ */
 export async function sign(
   {
     secretKey,
@@ -61,7 +81,15 @@ export async function sign(
   return signBytes({ secretKey, data })
 }
 
-// Verifies a signature over data using ML-DSA.
+/**
+ * Verifies a signature over data using ML-DSA.
+ *
+ * @param options {object}
+ * @param options.publicKey {MldsaPublicKey} The public key to verify with.
+ * @param options.signature {Uint8Array} The signature bytes.
+ * @param options.data {Uint8Array} The data that was signed.
+ * @returns {Promise<boolean>} Whether the signature is valid.
+ */
 export async function verify(
   {
     publicKey,
@@ -84,7 +112,17 @@ export async function verify(
   return verifyBytes({ publicKey, signature, data })
 }
 
-// Imports raw key bytes as a key object.
+/**
+ * Imports key material as a key object. The material is raw public key bytes,
+ * a raw 32-byte seed, or a JWK.
+ *
+ * @param options {object}
+ * @param options.format {'raw-public' | 'raw-seed' | 'jwk'} The key format.
+ * @param options.keyData {Uint8Array | MldsaJwk} The key material.
+ * @param options.algorithm {MldsaAlgorithm} The ML-DSA parameter set.
+ * @returns {Promise<MldsaKey>} A public key for `raw-public`, a secret key for
+ *   `raw-seed`, and either kind for `jwk`.
+ */
 export function importKey(options: {
   format: 'raw-public'
   keyData: Uint8Array
@@ -143,7 +181,13 @@ export async function importKey(
   throw new TypeError(`Unsupported key format "${format}".`)
 }
 
-// Exports a key to JWK format.
+/**
+ * Exports a key to JWK format.
+ *
+ * @param options {object}
+ * @param options.key {MldsaKey} The key to export.
+ * @returns {MldsaJwk} The JWK.
+ */
 export function exportKeyAsJwk(
   { key }: { key: MldsaKey } = {} as never
 ): MldsaJwk {
@@ -161,18 +205,37 @@ export function exportKeyAsJwk(
   return jwk
 }
 
+/**
+ * Asserts that an algorithm name is supported.
+ *
+ * @param algorithm {string} The ML-DSA parameter set name.
+ * @returns {void}
+ */
 function _assertAlgorithm(algorithm: string): void {
   if (!ALGORITHMS.includes(algorithm)) {
     throw new TypeError(`Unsupported algorithm "${algorithm}".`)
   }
 }
 
+/**
+ * Asserts that a seed has the required length.
+ *
+ * @param seed {Uint8Array} The seed bytes.
+ * @returns {void}
+ */
 function _assertSeed(seed: Uint8Array): void {
   if (seed.length !== SEED_BYTE_LENGTH) {
     throw new TypeError(`Secret key seed must be ${SEED_BYTE_LENGTH} bytes.`)
   }
 }
 
+/**
+ * Asserts that a value is a key object of the expected type.
+ *
+ * @param key {MldsaKey} The key to check.
+ * @param expectedType {string} The expected key type, `public` or `private`.
+ * @returns {void}
+ */
 function _assertKey(key: MldsaKey, expectedType: string): void {
   if (!key || typeof key !== 'object') {
     throw new TypeError('Invalid key.')
@@ -182,7 +245,15 @@ function _assertKey(key: MldsaKey, expectedType: string): void {
   }
 }
 
-// Imports a JWK-formatted key per webcryptomldsa spec Section 7.4.4.
+/**
+ * Imports a JWK-formatted key per webcryptomldsa spec Section 7.4.4.
+ *
+ * @param options {object}
+ * @param options.jwk {MldsaJwk} The JWK with the "AKP" key type.
+ * @param options.algorithm {MldsaAlgorithm} The ML-DSA parameter set.
+ * @returns {Promise<MldsaKey>} A secret key if the JWK has `priv`, otherwise a
+ *   public key.
+ */
 async function _importJwk({
   jwk,
   algorithm

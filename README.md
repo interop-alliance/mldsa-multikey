@@ -180,8 +180,7 @@ In order to verify a cryptographic signature, you need to create a `verify`
 function, and then invoke it (passing it the data to verify, and the signature).
 
 ```js
-const keyPair = await MldsaMultikey.generate({ algorithm: 'ML-DSA-44' })
-
+// keyPair, data and signature come from the signing example above
 const { verify } = keyPair.verifier()
 
 const valid = await verify({ data, signature })

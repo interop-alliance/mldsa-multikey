@@ -2,26 +2,37 @@
  * Copyright (c) 2023-2026 Digital Bazaar, Inc.
  */
 
-// ML-DSA parameter set names
+/**
+ * Name of an ML-DSA parameter set.
+ */
 export type MldsaAlgorithm = 'ML-DSA-44' | 'ML-DSA-65' | 'ML-DSA-87'
 
-// in-memory public key
+/**
+ * An in-memory public key.
+ */
 export interface MldsaPublicKey {
   type: 'public'
   algorithm: MldsaAlgorithm
   _keyBytes: Uint8Array
 }
 
-// in-memory secret key (the 32-byte seed)
+/**
+ * An in-memory secret key, which holds the 32-byte seed.
+ */
 export interface MldsaSecretKey {
   type: 'private'
   algorithm: MldsaAlgorithm
   _seedBytes: Uint8Array
 }
 
+/**
+ * Either kind of in-memory ML-DSA key.
+ */
 export type MldsaKey = MldsaPublicKey | MldsaSecretKey
 
-// JWK with the "AKP" key type
+/**
+ * A JWK with the "AKP" key type.
+ */
 export interface MldsaJwk {
   kty: string
   alg?: string
@@ -31,7 +42,9 @@ export interface MldsaJwk {
   priv?: string
 }
 
-// JSON Multikey serialization of a key pair
+/**
+ * The JSON Multikey serialization of a key pair.
+ */
 export interface SerializedMultikey {
   '@context'?: unknown
   id?: string
@@ -41,7 +54,9 @@ export interface SerializedMultikey {
   secretKeyMultibase?: string
 }
 
-// key pair holding imported key objects
+/**
+ * A key pair that holds imported key objects.
+ */
 export interface ImportedKeyPair {
   id?: string
   controller?: string
@@ -49,12 +64,17 @@ export interface ImportedKeyPair {
   secretKey?: MldsaSecretKey
 }
 
-// result of a `raw: true` export
+/**
+ * The result of an export with `raw: true`.
+ */
 export interface RawKeyExport {
   publicKey?: Uint8Array
   secretKey?: Uint8Array
 }
 
+/**
+ * Options for exporting a key pair.
+ */
 export interface KeyPairExportOptions {
   publicKey?: boolean
   secretKey?: boolean
@@ -62,24 +82,37 @@ export interface KeyPairExportOptions {
   raw?: boolean
 }
 
+/**
+ * An object that signs data with a secret key.
+ */
 export interface Signer {
   algorithm: MldsaAlgorithm
   id?: string
   sign(options: { data: Uint8Array }): Promise<Uint8Array>
 }
 
+/**
+ * An object that verifies signatures with a public key.
+ */
 export interface Verifier {
   algorithm: MldsaAlgorithm
   id?: string
   verify(options: { data: Uint8Array; signature: Uint8Array }): Promise<boolean>
 }
 
-// key pair augmented with metadata and utilities
+/**
+ * A key pair augmented with metadata and utilities.
+ */
 export interface MldsaKeyPair extends ImportedKeyPair {
   publicKeyMultibase: string
   secretKeyMultibase?: string
   export(options: KeyPairExportOptions & { raw: true }): Promise<RawKeyExport>
-  export(options?: KeyPairExportOptions): Promise<SerializedMultikey>
+  export(
+    options?: KeyPairExportOptions & { raw?: false }
+  ): Promise<SerializedMultikey>
+  export(
+    options: KeyPairExportOptions
+  ): Promise<RawKeyExport | SerializedMultikey>
   signer(): Signer
   verifier(): Verifier
   deriveSecret(options?: {

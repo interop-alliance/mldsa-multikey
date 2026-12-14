@@ -89,7 +89,10 @@ export function testAlgorithm({
   })
 }
 
-// Default key byte lengths for ML-DSA-44; override via props for other variants
+/**
+ * Public key multibase byte lengths for each ML-DSA parameter set.
+ * Each length counts the 2-byte multicodec header and the key itself.
+ */
 const PUBLIC_KEY_BYTE_LENGTHS: Record<MldsaAlgorithm, number> = {
   'ML-DSA-44': 1314, // 2-byte header + 1312-byte key
   'ML-DSA-65': 1954, // 2-byte header + 1952-byte key
