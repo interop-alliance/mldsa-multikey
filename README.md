@@ -304,9 +304,10 @@ The key pair itself is not modified. A key pair that does have an `id` can also
 call `didKeySigner()` to sign as its did:key instead.
 
 The same `#vm` id is derived when the `controller` is the key's own did:key
-(`did:key:<publicKeyMultibase>`) and no `id` is given. For any other controller,
-the derived `id` fragment is a base58btc-encoded SHA-256 multihash of the public
-key (`#zQm...`).
+(`did:key:<publicKeyMultibase>`) and no `id` is given. The key bytes are
+compared, so the did:key may use another multibase encoding than the key, such
+as base58btc. For any other controller, the derived `id` fragment is a
+base58btc-encoded SHA-256 multihash of the public key (`#zQm...`).
 
 ### Creating a verifier function
 

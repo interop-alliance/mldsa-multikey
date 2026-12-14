@@ -1,5 +1,24 @@
 # @interop/mldsa-multikey ChangeLog
 
+## 2.0.1 - TBD
+
+### Added
+
+- Known-answer tests against the W3C Quantum-Resistant Cryptosuites test
+  vectors.
+- Import keys in base58btc, base16, base64 and padded base64url multibase
+  encodings, in addition to base64url. Exports still use base64url.
+- Derive the `#vm` key `id` when the `controller` is the key's own did:key in
+  any supported multibase encoding.
+
+### Changed
+
+- **BREAKING**: Serialize the seed as `secretSeedMultibase` instead of
+  `secretKeyMultibase`, to match the W3C Quantum-Resistant Cryptosuites test
+  vectors. A key with an expanded `secretKeyMultibase` and no seed is rejected.
+- Upgrade `@interop/data-integrity-core` to 8.14.0. `export()` can return its
+  `IMultikeySeedPair` type.
+
 ## 2.0.0 - 2026-12-13
 
 ### Added
@@ -12,10 +31,6 @@
   and OpenSSL-produced test vectors (`test/vectors/`).
 - README section on the ML-DSA parameter sets.
 - Export the `ALGORITHM` constant with the supported parameter set names.
-- Known-answer tests against the W3C Quantum-Resistant Cryptosuites test
-  vectors.
-- Import keys in base58btc, base16, base64 and padded base64url multibase
-  encodings, in addition to base64url. Exports still use base64url.
 - `didKeySigner()`: returns a signer whose `id` is
   `did:key:<publicKeyMultibase>#vm`. Works for a key pair without an `id`.
 
@@ -29,9 +44,6 @@
 - **BREAKING**: `MldsaSecretKey` objects hold only the 32-byte seed
   (`_seedBytes`). The expanded secret key bytes (`_keyBytes`) are no longer
   stored on the key object.
-- **BREAKING**: Serialize the seed as `secretSeedMultibase` instead of
-  `secretKeyMultibase`, to match the W3C Quantum-Resistant Cryptosuites test
-  vectors. A key with an expanded `secretKeyMultibase` and no seed is rejected.
 - **BREAKING**: `export({ secretKey: true, raw: true })` returns the 32-byte
   seed instead of the expanded secret key. The result can be passed to
   `fromRaw()`.

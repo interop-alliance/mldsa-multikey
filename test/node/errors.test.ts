@@ -465,6 +465,41 @@ describe('factory', () => {
     expect(signingKeyPair.signer().id).toBe(signingKeyPair.didKeySigner().id)
   })
 
+  it('derives a #vm key id whatever encoding the did:key and key use', async () => {
+    const { publicKeyMultibase } = await MldsaMultikey.generate()
+    const base58Multibase =
+      'z' + base58.encode(base64url.decode(publicKeyMultibase.slice(1)))
+    const encodings = [publicKeyMultibase, base58Multibase]
+    for (const controllerKey of encodings) {
+      const controller = `did:key:${controllerKey}`
+      for (const keyMultibase of encodings) {
+        const keyPair = await MldsaMultikey.from({
+          key: {
+            type: 'Multikey',
+            controller,
+            publicKeyMultibase: keyMultibase
+          }
+        })
+        expect(keyPair.id).toBe(`${controller}#vm`)
+      }
+    }
+  })
+
+  it('derives a hashed key id for the did:key of another key', async () => {
+    const { publicKeyMultibase } = await MldsaMultikey.generate()
+    const other = await MldsaMultikey.generate()
+    for (const controller of [
+      `did:key:${other.publicKeyMultibase}`,
+      'did:key:?notmultibase'
+    ]) {
+      const keyPair = await MldsaMultikey.from({
+        key: { type: 'Multikey', controller, publicKeyMultibase }
+      })
+      const keyId = publicKeyMultibaseToKeyId({ publicKeyMultibase })
+      expect(keyPair.id).toBe(`${controller}#${keyId}`)
+    }
+  })
+
   it('keeps the key id of an imported key document', async () => {
     const { publicKeyMultibase, secretSeedMultibase } =
       await MldsaMultikey.generate()
