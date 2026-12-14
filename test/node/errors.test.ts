@@ -372,6 +372,7 @@ describe('factory', () => {
   it('signer() throws for a public-only key pair', async () => {
     const keyPair = await MldsaMultikey.from({
       key: {
+        id: 'did:example:1#key',
         type: 'Multikey',
         publicKeyMultibase: (await MldsaMultikey.generate()).publicKeyMultibase
       }
@@ -380,6 +381,39 @@ describe('factory', () => {
       '"secretKey" is required for signing.'
     )
   })
+
+  it('signer() throws for a key pair without an id', async () => {
+    const keyPair = await MldsaMultikey.generate()
+    expect(() => keyPair.signer()).toThrow(
+      'A signer() requires a key id to be set.'
+    )
+  })
+
+  it('didKeySigner() signs as the did:key of the key pair', async () => {
+    const keyPair = await MldsaMultikey.generate()
+    const signer = keyPair.didKeySigner()
+    expect(signer.id).toBe(`did:key:${keyPair.publicKeyMultibase}#vm`)
+    expect(keyPair.id).toBeUndefined()
+
+    const data = new TextEncoder().encode('test data goes here')
+    const signature = await signer.sign({ data })
+    expect(await keyPair.verifier().verify({ data, signature })).toBe(true)
+  })
+
+  // the did:key prefix of each parameter set, per the did:key specification
+  it.each([
+    ['ML-DSA-44', 'did:key:ukC'],
+    ['ML-DSA-65', 'did:key:ukS'],
+    ['ML-DSA-87', 'did:key:uki']
+  ] as const)(
+    'didKeySigner() id for %s starts with %s and ends with #vm',
+    async (algorithm, prefix) => {
+      const keyPair = await MldsaMultikey.generate({ algorithm })
+      const { id } = keyPair.didKeySigner()
+      expect(id.startsWith(prefix)).toBe(true)
+      expect(id.endsWith('#vm')).toBe(true)
+    }
+  )
 })
 
 describe('translators', () => {

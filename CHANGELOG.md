@@ -12,6 +12,8 @@
   and OpenSSL-produced test vectors (`test/vectors/`).
 - README section on the ML-DSA parameter sets.
 - Export the `ALGORITHM` constant with the supported parameter set names.
+- `didKeySigner()`: returns a signer whose `id` is
+  `did:key:<publicKeyMultibase>#vm`. Works for a key pair without an `id`.
 
 ### Changed
 
@@ -27,6 +29,13 @@
   seed instead of the expanded secret key. The result can be passed to
   `fromRaw()`.
 - Switch to pnpm, vitest and playwright; adopt eslint 10 and prettier 3.
+- **BREAKING**: Use the shared types from `@interop/data-integrity-core`.
+  `signer()` returns `ISigner`, `verifier()` returns `IVerifier` and `export()`
+  returns `IMultikeyDocument`. The `Signer`, `Verifier` and `SerializedMultikey`
+  types are no longer exported.
+- `MldsaKeyPair` extends `AbstractKeyPair`, and gains the `fingerprint()` and
+  `verifyFingerprint()` methods.
+- **BREAKING**: `signer()` throws if the key pair has no `id`.
 
 ### Fixed
 

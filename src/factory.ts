@@ -1,29 +1,25 @@
 /*!
  * Copyright (c) 2023-2026 Digital Bazaar, Inc.
  */
+import type { ISigner, IVerifier } from '@interop/data-integrity-core'
 import { sign, verify } from './mldsa.js'
-import type {
-  MldsaPublicKey,
-  MldsaSecretKey,
-  Signer,
-  Verifier
-} from './types.js'
+import type { MldsaPublicKey, MldsaSecretKey } from './types.js'
 
 /**
  * Creates a signer that exposes a `sign` method.
  *
  * @param options {object}
- * @param [options.id] {string} The key id.
+ * @param options.id {string} The key id.
  * @param options.secretKey {MldsaSecretKey} The secret key to sign with.
- * @returns {Signer} The signer.
+ * @returns {ISigner} The signer.
  */
 export function createSigner({
   id,
   secretKey
 }: {
-  id?: string
+  id: string
   secretKey?: MldsaSecretKey
-}): Signer {
+}): ISigner {
   if (!secretKey) {
     throw new Error('"secretKey" is required for signing.')
   }
@@ -43,7 +39,7 @@ export function createSigner({
  * @param options {object}
  * @param [options.id] {string} The key id.
  * @param options.publicKey {MldsaPublicKey} The public key to verify with.
- * @returns {Verifier} The verifier.
+ * @returns {IVerifier} The verifier.
  */
 export function createVerifier({
   id,
@@ -51,7 +47,7 @@ export function createVerifier({
 }: {
   id?: string
   publicKey?: MldsaPublicKey
-}): Verifier {
+}): IVerifier {
   if (!publicKey) {
     throw new Error('"publicKey" is required for verifying.')
   }

@@ -11,7 +11,7 @@ test('MldsaMultikey generates, signs and verifies in the browser', async ({
     const MldsaMultikey = await import('/dist/index.js')
     const keyPair = await MldsaMultikey.generate({ algorithm: 'ML-DSA-44' })
     const data = new TextEncoder().encode('test data goes here')
-    const signature = await keyPair.signer().sign({ data })
+    const signature = await keyPair.didKeySigner().sign({ data })
     return keyPair.verifier().verify({ data, signature })
   })
   expect(result).toBe(true)

@@ -227,7 +227,10 @@ In order to perform a cryptographic signature, you need to create a `sign`
 function, and then invoke it.
 
 ```js
-const keyPair = await MldsaMultikey.generate({ algorithm: 'ML-DSA-87' })
+const keyPair = await MldsaMultikey.generate({
+  controller: 'did:example:1234',
+  algorithm: 'ML-DSA-87'
+})
 
 const { sign } = keyPair.signer()
 
@@ -239,6 +242,30 @@ const signature = await sign({ data })
 signature.length
 // 4627 (an ML-DSA-87 signature)
 ```
+
+`signer()` throws if the key pair has no `id`. The `id` is set at import, or
+derived from the `controller` option. To sign with a key pair that has no `id`,
+use `didKeySigner()`. Its signer `id` is `did:key:<publicKeyMultibase>#vm`.
+
+```js
+// no `id` or `controller` is given, so `keyPair.id` is undefined
+const keyPair = await MldsaMultikey.generate()
+
+const { id, sign } = keyPair.didKeySigner()
+
+id
+// 'did:key:u...#vm'
+
+const data = new TextEncoder().encode('test data goes here')
+const signature = await sign({ data })
+
+const { verify } = keyPair.verifier()
+await verify({ data, signature })
+// true
+```
+
+The key pair itself is not modified. A key pair that does have an `id` can also
+call `didKeySigner()` to sign as its did:key instead.
 
 ### Creating a verifier function
 

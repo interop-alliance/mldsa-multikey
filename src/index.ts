@@ -18,14 +18,20 @@ import {
 import { publicKeyBytesToKeyId, publicKeyMultibaseToKeyId } from './helpers.js'
 import { toMultikey } from './translators.js'
 import type {
+  IKeyPair,
+  IMultikeyDocument,
+  IPublicKey,
+  IVerificationResult
+} from '@interop/data-integrity-core'
+import type {
   ImportedKeyPair,
+  KeyDocument,
   KeyPairExportOptions,
   MldsaAlgorithm,
   MldsaJwk,
   MldsaKeyPair,
   MldsaSecretKey,
-  RawKeyExport,
-  SerializedMultikey
+  RawKeyExport
 } from './types.js'
 
 export { ALGORITHM }
@@ -39,10 +45,7 @@ export type {
   MldsaKeyPair,
   MldsaPublicKey,
   MldsaSecretKey,
-  RawKeyExport,
-  SerializedMultikey,
-  Signer,
-  Verifier
+  RawKeyExport
 } from './types.js'
 
 /**
@@ -73,16 +76,16 @@ export async function generate({
  * Imports an ML-DSA key pair from a JSON Multikey.
  *
  * @param [options] {object}
- * @param [options.key] {SerializedMultikey & { publicKeyJwk?: MldsaJwk }} The
- *   Multikey, or a key with a `publicKeyJwk`.
+ * @param [options.key] {IKeyPair | IPublicKey | KeyDocument} The Multikey, or
+ *   a key with a `publicKeyJwk`.
  * @returns {Promise<MldsaKeyPair>} The imported key pair.
  */
 export async function from({
   key
 }: {
-  key?: SerializedMultikey & { publicKeyJwk?: MldsaJwk }
+  key?: IKeyPair | IPublicKey | KeyDocument
 } = {}): Promise<MldsaKeyPair> {
-  let multikey = { ...key }
+  let multikey: KeyDocument = { ...key }
   if (multikey.type !== MULTIKEY_TYPE) {
     // attempt loading from JWK if `publicKeyJwk` is present
     if (multikey.publicKeyJwk) {
@@ -92,7 +95,8 @@ export async function from({
         ;({ id, controller } = multikey)
       }
       return fromJwk({
-        jwk: multikey.publicKeyJwk,
+        // `fromJwk` checks that this is an AKP JWK
+        jwk: multikey.publicKeyJwk as MldsaJwk,
         secretKey: false,
         id,
         controller
@@ -163,7 +167,7 @@ export async function fromJwk({
  * Converts a key pair to a JWK.
  *
  * @param options {object}
- * @param options.keyPair {ImportedKeyPair | SerializedMultikey} The key pair.
+ * @param options.keyPair {ImportedKeyPair | IMultikeyDocument} The key pair.
  * @param [options.secretKey] {boolean} Whether to include the secret key, if
  *   the key pair has one.
  * @returns {Promise<MldsaJwk>} The JWK.
@@ -172,7 +176,7 @@ export async function toJwk({
   keyPair: keyPairInput,
   secretKey = false
 }: {
-  keyPair: ImportedKeyPair | SerializedMultikey
+  keyPair: ImportedKeyPair | IMultikeyDocument
   secretKey?: boolean
 }): Promise<MldsaJwk> {
   const keyPair = await _ensureImported(keyPairInput)
@@ -251,13 +255,13 @@ async function _fromKeys(keyPair: ImportedKeyPair): Promise<MldsaKeyPair> {
  * Augments a key pair with useful metadata and utilities.
  *
  * @param options {object}
- * @param options.keyPair {ImportedKeyPair | SerializedMultikey} The key pair.
+ * @param options.keyPair {ImportedKeyPair | KeyDocument} The key pair.
  * @returns {Promise<MldsaKeyPair>} The augmented key pair.
  */
 async function _createKeyPairInterface({
   keyPair: keyPairInput
 }: {
-  keyPair: ImportedKeyPair | SerializedMultikey
+  keyPair: ImportedKeyPair | KeyDocument
 }): Promise<MldsaKeyPair> {
   let keyPair = await _ensureImported(keyPairInput)
   const exportFn = (async ({
@@ -265,7 +269,7 @@ async function _createKeyPairInterface({
     secretKey = false,
     includeContext = true,
     raw = false
-  }: KeyPairExportOptions = {}): Promise<RawKeyExport | SerializedMultikey> => {
+  }: KeyPairExportOptions = {}): Promise<RawKeyExport | IMultikeyDocument> => {
     if (raw) {
       const result: RawKeyExport = {}
       if (publicKey) {
@@ -288,11 +292,31 @@ async function _createKeyPairInterface({
     export: exportFn,
     signer() {
       const { id, secretKey } = keyPair
+      if (!id) {
+        throw new Error('A signer() requires a key id to be set.')
+      }
+      return createSigner({ id, secretKey })
+    },
+    // signs as the key's own did:key, whatever `id` the key pair carries
+    didKeySigner() {
+      const { secretKey } = keyPair
+      const id = `did:key:${keyPairInterface.publicKeyMultibase}#vm`
       return createSigner({ id, secretKey })
     },
     verifier() {
       const { id, publicKey } = keyPair
       return createVerifier({ id, publicKey })
+    },
+    // for a Multikey, the fingerprint is the `publicKeyMultibase`
+    fingerprint(): string {
+      return keyPairInterface.publicKeyMultibase
+    },
+    verifyFingerprint({
+      fingerprint
+    }: {
+      fingerprint: string
+    }): IVerificationResult {
+      return { verified: fingerprint === keyPairInterface.publicKeyMultibase }
     },
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     async deriveSecret({ publicKey, remotePublicKey } = {}) {
@@ -310,25 +334,25 @@ async function _createKeyPairInterface({
 /**
  * Imports a key pair from a serialized Multikey, unless it is already imported.
  *
- * @param keyPair {ImportedKeyPair | SerializedMultikey} The key pair.
+ * @param keyPair {ImportedKeyPair | KeyDocument} The key pair.
  * @returns {Promise<ImportedKeyPair>} The imported key pair.
  */
 async function _ensureImported(
-  keyPair: ImportedKeyPair | SerializedMultikey
+  keyPair: ImportedKeyPair | KeyDocument
 ): Promise<ImportedKeyPair> {
   if ((keyPair as ImportedKeyPair)?.publicKey?.algorithm) {
     return keyPair as ImportedKeyPair
   }
-  return importKeyPair(keyPair as SerializedMultikey)
+  return importKeyPair(keyPair as KeyDocument)
 }
 
 /**
  * Asserts that a key is in Multikey format. Throws if it is not.
  *
- * @param key {SerializedMultikey} The value to check.
+ * @param key {KeyDocument} The value to check.
  * @returns {void}
  */
-function _assertMultikey(key: SerializedMultikey): void {
+function _assertMultikey(key: KeyDocument): void {
   if (!(key && typeof key === 'object')) {
     throw new TypeError('"key" must be an object.')
   }
