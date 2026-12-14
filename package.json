@@ -34,7 +34,7 @@
     "LICENSE"
   ],
   "dependencies": {
-    "@interop/data-integrity-core": "^8.13.0",
+    "@interop/data-integrity-core": "^8.14.0",
     "@noble/hashes": "^2.5.0",
     "@noble/post-quantum": "^0.8.0",
     "@scure/base": "^2.5.1"

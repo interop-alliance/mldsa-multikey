@@ -5,8 +5,8 @@
 import type {
   AbstractKeyPair,
   ILDContext,
+  IMultikeyDocument,
   IPublicJWK,
-  IPublicMultikey,
   ISigner,
   ISecretJWK
 } from '@interop/data-integrity-core'
@@ -54,7 +54,7 @@ export type MldsaJwk = {
  * A permissive, internal shape for a key document. Every field is optional, so
  * it can hold a partially built export or a key document that awaits
  * validation. It is not part of the public API. Consumers should use the strict
- * `MldsaMultikeyDocument`, `IPublicMultikey` or `IMultikeyPair` types from
+ * `IMultikeyDocument`, `IPublicMultikey` or `IMultikeySeedPair` types from
  * `@interop/data-integrity-core`.
  */
 export interface KeyDocument {
@@ -71,14 +71,6 @@ export interface KeyDocument {
   // present on `JsonWebKey` documents; the import path checks for an AKP JWK
   // `MldsaJwk` is the looser AKP type that `toJwk()` returns
   publicKeyJwk?: IPublicJWK | ISecretJWK | MldsaJwk
-}
-
-/**
- * A serialized ML-DSA Multikey. The secret key, when present, is the 32-byte
- * seed in `secretSeedMultibase`.
- */
-export type MldsaMultikeyDocument = IPublicMultikey & {
-  secretSeedMultibase?: string
 }
 
 /**
@@ -121,11 +113,11 @@ export interface MldsaKeyPair extends AbstractKeyPair, ImportedKeyPair {
   secretSeedMultibase?: string
   export(
     options?: KeyPairExportOptions & { raw?: false }
-  ): Promise<MldsaMultikeyDocument>
+  ): Promise<IMultikeyDocument>
   export(options: KeyPairExportOptions & { raw: true }): Promise<RawKeyExport>
   export(
     options: KeyPairExportOptions
-  ): Promise<RawKeyExport | MldsaMultikeyDocument>
+  ): Promise<RawKeyExport | IMultikeyDocument>
   /**
    * Returns a signer identified under the key's own `did:key`. The signer's
    * `id` is `did:key:<publicKeyMultibase>#vm`. The key pair is not modified.

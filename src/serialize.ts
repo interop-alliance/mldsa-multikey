@@ -13,13 +13,16 @@ import {
   importKey,
   publicKeyFromSecretKey
 } from './mldsa.js'
-import type { IPublicJWK, ISecretJWK } from '@interop/data-integrity-core'
+import type {
+  IMultikeyDocument,
+  IPublicJWK,
+  ISecretJWK
+} from '@interop/data-integrity-core'
 import type {
   ImportedKeyPair,
   KeyDocument,
   MldsaAlgorithm,
   MldsaJwk,
-  MldsaMultikeyDocument,
   MldsaPublicKey,
   MldsaSecretKey
 } from './types.js'
@@ -38,7 +41,7 @@ import {
  * @param [options.secretKey] {boolean} Whether to include the secret key.
  * @param [options.publicKey] {boolean} Whether to include the public key.
  * @param [options.includeContext] {boolean} Whether to include `@context`.
- * @returns {Promise<MldsaMultikeyDocument>} The serialized key pair.
+ * @returns {Promise<IMultikeyDocument>} The serialized key pair.
  */
 export async function exportKeyPair({
   keyPair,
@@ -50,7 +53,7 @@ export async function exportKeyPair({
   secretKey?: boolean
   publicKey?: boolean
   includeContext?: boolean
-}): Promise<MldsaMultikeyDocument> {
+}): Promise<IMultikeyDocument> {
   if (!(publicKey || secretKey)) {
     throw new TypeError(
       'Export requires specifying either "publicKey" or "secretKey".'
@@ -81,7 +84,7 @@ export async function exportKeyPair({
   }
 
   // callers request the public key by default, so `publicKeyMultibase` is set
-  return exported as MldsaMultikeyDocument
+  return exported as IMultikeyDocument
 }
 
 /**
