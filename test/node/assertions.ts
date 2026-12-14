@@ -58,6 +58,16 @@ export function testSignVerify({
     const result = await verifier.verify({ data: changedData, signature })
     expect(result).toBe(false)
   })
+
+  it('fails if signature has the wrong length', async function () {
+    const data = stringToUint8Array('test 1234')
+    const signature = await signer.sign({ data })
+    const result = await verifier.verify({
+      data,
+      signature: signature.slice(1)
+    })
+    expect(result).toBe(false)
+  })
 }
 
 export function testAlgorithm({

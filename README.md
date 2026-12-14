@@ -166,4 +166,4 @@ Bazaar: support@digitalbazaar.com
 
 ## License
 
-[New BSD License (3-clause)](LICENSE) © 2026 Digital Bazaar
+[New BSD License (3-clause)](LICENSE) © 2026 Digital Bazaar, Typescript conversion by Interop Alliance.
