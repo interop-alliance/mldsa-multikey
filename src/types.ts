@@ -76,6 +76,7 @@ export interface KeyDocument {
 export interface ImportedKeyPair {
   id?: string
   controller?: string
+  revoked?: string
   publicKey: MldsaPublicKey
   secretKey?: MldsaSecretKey
 }

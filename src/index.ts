@@ -7,7 +7,12 @@ import {
   MULTIKEY_TYPE
 } from './constants.js'
 import { createSigner, createVerifier } from './factory.js'
-import { exportKeyAsJwk, generateKey, importKey } from './mldsa.js'
+import {
+  assertKeyPairMatch,
+  exportKeyAsJwk,
+  generateKey,
+  importKey
+} from './mldsa.js'
 import {
   assertMldsaJwk,
   exportKeyPair,
@@ -94,14 +99,16 @@ export async function from({
       assertMldsaJwk(publicKeyJwk)
       let id
       let controller
+      let revoked
       if (multikey.type === 'JsonWebKey') {
-        ;({ id, controller } = multikey)
+        ;({ id, controller, revoked } = multikey)
       }
       return fromJwk({
         jwk: publicKeyJwk,
         secretKey: false,
         id,
-        controller
+        controller,
+        revoked
       })
     }
     if (multikey.type) {
@@ -136,24 +143,30 @@ export async function from({
  *   JWK has one.
  * @param [options.id] {string} The key id.
  * @param [options.controller] {string} The key controller.
+ * @param [options.revoked] {string} The timestamp of when the key was revoked.
  * @returns {Promise<MldsaKeyPair>} The imported key pair.
  */
 export async function fromJwk({
   jwk,
   secretKey = false,
   id,
-  controller
+  controller,
+  revoked
 }: {
   jwk: MldsaJwk
   secretKey?: boolean
   id?: string
   controller?: string
+  revoked?: string
 }): Promise<MldsaKeyPair> {
   const publicKey = await publicKeyFromJwk({ jwk })
   const keyPair: ImportedKeyPair = {
     id: typeof id === 'string' ? id : undefined,
     controller: typeof controller === 'string' ? controller : undefined,
     publicKey
+  }
+  if (typeof revoked === 'string') {
+    keyPair.revoked = revoked
   }
   if (secretKey && jwk.priv) {
     // a JWK with `priv` imports as a secret key
@@ -233,6 +246,7 @@ export async function fromRaw({
       keyData: new Uint8Array(secretKey),
       algorithm
     })
+    await assertKeyPairMatch(keyPair as Required<ImportedKeyPair>)
   }
   return _fromKeys(keyPair)
 }

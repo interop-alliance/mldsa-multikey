@@ -25,6 +25,7 @@ export async function toMultikey({
     id: keyPair.id,
     type: MULTIKEY_TYPE,
     controller: keyPair.controller,
+    revoked: keyPair.revoked,
     publicKeyMultibase: keyPair.publicKeyMultibase,
     secretKeyMultibase: keyPair.secretKeyMultibase
   }

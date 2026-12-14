@@ -590,7 +590,76 @@ describe('index', () => {
     expect(jwk.pub).toBeDefined()
   })
 
+  it('fromJwk() derives the public key of a JWK with only priv', async () => {
+    const keyPair = await MldsaMultikey.generate()
+    const { priv } = await MldsaMultikey.toJwk({ keyPair, secretKey: true })
+    const jwk = { kty: 'AKP', alg: 'ML-DSA-44', priv } as MldsaJwk
+    const imported = await MldsaMultikey.fromJwk({ jwk, secretKey: true })
+    expect(imported.publicKeyMultibase).toBe(keyPair.publicKeyMultibase)
+    expect(imported.secretKeyMultibase).toBe(keyPair.secretKeyMultibase)
+  })
+
+  it('fromJwk() rejects a JWK with no key material', async () => {
+    const jwk = { kty: 'AKP', alg: 'ML-DSA-44' } as MldsaJwk
+    await expect(MldsaMultikey.fromJwk({ jwk })).rejects.toThrow(
+      'JWK missing "pub" field.'
+    )
+  })
+
+  it('from() rejects a secret key of another key pair', async () => {
+    const keyPair = await MldsaMultikey.generate()
+    const other = await MldsaMultikey.generate()
+    const exported = await keyPair.export({ publicKey: true })
+    await expect(
+      MldsaMultikey.from({
+        key: { ...exported, secretKeyMultibase: other.secretKeyMultibase }
+      })
+    ).rejects.toThrow(
+      'Public key does not match the public key derived from the secret key.'
+    )
+  })
+
+  it('carries revoked through import and export', async () => {
+    const keyPair = await MldsaMultikey.generate({
+      controller: 'did:example:1'
+    })
+    const revoked = '2020-01-01T00:00:00Z'
+    const exported = await keyPair.export({ publicKey: true })
+    const imported = await MldsaMultikey.from({
+      key: { ...exported, revoked }
+    })
+    expect(imported.revoked).toBe(revoked)
+    expect((await imported.export({ publicKey: true })).revoked).toBe(revoked)
+    expect('revoked' in exported).toBe(false)
+
+    const fromJsonWebKey = await MldsaMultikey.from({
+      key: {
+        id: keyPair.id,
+        type: 'JsonWebKey',
+        controller: keyPair.controller,
+        revoked,
+        publicKeyJwk: await MldsaMultikey.toJwk({ keyPair })
+      }
+    })
+    expect(fromJsonWebKey.revoked).toBe(revoked)
+  })
+
   describe('fromRaw', () => {
+    it('rejects a secret key of another key pair', async () => {
+      const keyPair = await MldsaMultikey.generate()
+      const other = await MldsaMultikey.generate()
+      const { publicKey } = await keyPair.export({ publicKey: true, raw: true })
+      const { secretKey } = await other.export({ secretKey: true, raw: true })
+      await expect(
+        MldsaMultikey.fromRaw({
+          publicKey: publicKey as Uint8Array,
+          secretKey: secretKey as Uint8Array
+        })
+      ).rejects.toThrow(
+        'Public key does not match the public key derived from the secret key.'
+      )
+    })
+
     it('rejects a non-Uint8Array secretKey', async () => {
       const keyPair = await MldsaMultikey.generate()
       const { publicKey } = await keyPair.export({

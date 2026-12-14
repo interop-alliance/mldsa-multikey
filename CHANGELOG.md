@@ -46,6 +46,13 @@
   `TypeError`. This applies to `from()`, `fromJwk()` and `fromRaw()`.
 - `export({ raw: true, secretKey: true })` on a key pair with no secret key
   returns a result without `secretKey`. It used to throw an unrelated error.
+- `from()` and `fromRaw()` throw a `TypeError` if the secret key does not belong
+  to the public key.
+- `fromJwk()` accepts a JWK with `priv` and no `pub`, and derives the public
+  key. A JWK with neither throws `JWK missing "pub" field.`
+- The `revoked` timestamp of a key document is kept on import and written on
+  export. `fromJwk()` takes a `revoked` option.
+- README: the `from()` example passes the key document as `{ key }`.
 
 ## 1.0.0 - 2026-05-26
 
