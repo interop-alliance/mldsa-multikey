@@ -24,6 +24,8 @@ import type {
   SerializedMultikey
 } from './types.js'
 
+export { ALGORITHM }
+
 export type {
   ImportedKeyPair,
   KeyPairExportOptions,
@@ -285,11 +287,10 @@ async function _createKeyPairInterface({
         const jwk = exportKeyAsJwk({ key: keyPair.publicKey })
         result.publicKey = toPublicKeyBytes({ jwk })
       }
-      if (secretKey) {
+      // as in the Multikey export, a missing secret key is left out
+      if (secretKey && keyPair.secretKey) {
         // the 32-byte seed, as accepted by `fromRaw()`
-        result.secretKey = new Uint8Array(
-          (keyPair.secretKey as MldsaSecretKey)._seedBytes
-        )
+        result.secretKey = new Uint8Array(keyPair.secretKey._seedBytes)
       }
       return result
     }

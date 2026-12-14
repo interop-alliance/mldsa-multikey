@@ -27,6 +27,15 @@ const ALGORITHMS: string[] = Object.values(ALGORITHM)
 const SEED_BYTE_LENGTH = 32
 
 /**
+ * The length of a raw ML-DSA public key for each parameter set, in bytes.
+ */
+const PUBLIC_KEY_BYTE_LENGTHS: Record<MldsaAlgorithm, number> = {
+  [ALGORITHM.MLDSA44]: 1312,
+  [ALGORITHM.MLDSA65]: 1952,
+  [ALGORITHM.MLDSA87]: 2592
+}
+
+/**
  * Generates a new ML-DSA key pair from a random 32-byte seed.
  *
  * @param options {object}
@@ -155,6 +164,7 @@ export async function importKey(
     if (!(keyData instanceof Uint8Array)) {
       throw new TypeError('"keyData" must be a Uint8Array.')
     }
+    _assertPublicKeyLength({ algorithm, keyBytes: keyData })
     return {
       type: 'public',
       algorithm,
@@ -230,6 +240,30 @@ function _assertSeed(seed: Uint8Array): void {
 }
 
 /**
+ * Asserts that raw public key bytes have the length required by the parameter
+ * set.
+ *
+ * @param options {object}
+ * @param options.algorithm {MldsaAlgorithm} The ML-DSA parameter set.
+ * @param options.keyBytes {Uint8Array} The raw public key bytes.
+ * @returns {void}
+ */
+function _assertPublicKeyLength({
+  algorithm,
+  keyBytes
+}: {
+  algorithm: MldsaAlgorithm
+  keyBytes: Uint8Array
+}): void {
+  const expectedLength = PUBLIC_KEY_BYTE_LENGTHS[algorithm]
+  if (keyBytes.length !== expectedLength) {
+    throw new TypeError(
+      `${algorithm} public key must be ${expectedLength} bytes.`
+    )
+  }
+}
+
+/**
  * Asserts that a value is a key object of the expected type.
  *
  * @param key {MldsaKey} The key to check.
@@ -293,9 +327,11 @@ async function _importJwk({
   if (!jwk.pub) {
     throw new TypeError('JWK missing "pub" field.')
   }
+  const keyBytes = base64url.decode(jwk.pub)
+  _assertPublicKeyLength({ algorithm, keyBytes })
   return {
     type: 'public',
     algorithm,
-    _keyBytes: base64url.decode(jwk.pub)
+    _keyBytes: keyBytes
   }
 }

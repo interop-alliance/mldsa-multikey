@@ -29,7 +29,7 @@ For use with:
 
 See also (related specs):
 
-- [Verifiable Credential Data Integrity](https://w3c.github.io/vc-data-integrity/)
+- [Verifiable Credential Data Integrity](https://www.w3.org/TR/vc-data-integrity-1.1/)
 
 ## Security
 
@@ -98,6 +98,52 @@ pnpm install
 
 ## Usage
 
+### Algorithms and parameter sets
+
+ML-DSA (Module-Lattice-Based Digital Signature Algorithm) is the post-quantum
+signature scheme standardized by NIST in
+[FIPS 204](https://csrc.nist.gov/pubs/fips/204/final). It was previously known
+as CRYSTALS-Dilithium. FIPS 204 defines three parameter sets, and this library
+supports all of them. The `algorithm` option takes the parameter set name.
+
+| Parameter set | NIST security level             | Public key  | Expanded private key | Signature   |
+| ------------- | ------------------------------- | ----------- | -------------------- | ----------- |
+| `ML-DSA-44`   | Category 2 (~128-bit classical) | 1,312 bytes | 2,560 bytes          | 2,420 bytes |
+| `ML-DSA-65`   | Category 3 (~192-bit classical) | 1,952 bytes | 4,032 bytes          | 3,309 bytes |
+| `ML-DSA-87`   | Category 5 (~256-bit classical) | 2,592 bytes | 4,896 bytes          | 4,627 bytes |
+
+Choosing a parameter set:
+
+- `ML-DSA-44` is the default. It has the smallest keys and signatures, and the
+  fastest operations.
+- `ML-DSA-65` sits between the two in both size and security level.
+- `ML-DSA-87` gives the largest security margin. Its keys and signatures are
+  roughly twice the size of `ML-DSA-44`.
+
+The NIST categories compare the cost of an attack to a well-known problem.
+Category 2 is at least as hard as finding a SHA-256 collision. Category 3 is at
+least as hard as an AES-192 key search, and Category 5 as an AES-256 key search.
+
+The names are also exported as the `ALGORITHM` constant (`ALGORITHM.MLDSA44`,
+`ALGORITHM.MLDSA65`, `ALGORITHM.MLDSA87`). `Object.values(ALGORITHM)` lists the
+supported sets.
+
+A key pair works with one parameter set only. A signature made with one set does
+not verify under a key from another.
+
+Notes on how this library uses ML-DSA:
+
+- The secret key is stored and exported as the 32-byte seed from FIPS 204 key
+  generation, for every parameter set. The expanded private key in the table
+  above is derived from the seed when signing, and is not exported.
+- Signing uses pure ML-DSA with an empty context string. The pre-hash variant
+  (HashML-DSA) and non-empty contexts are not supported.
+- Signing is randomized ("hedged"), so signing the same data twice gives two
+  different signatures. Both verify.
+- `publicKeyMultibase` and `secretKeyMultibase` are base64url multibase values
+  (`u` prefix). Each carries a multicodec header that identifies the parameter
+  set, so `from()` needs no `algorithm` option.
+
 ### Generating a new public/secret key pair
 
 To generate a new public/secret key pair:
@@ -114,6 +160,23 @@ import * as MldsaMultikey from '@interop/mldsa-multikey'
 
 const keyPair = await MldsaMultikey.generate({ algorithm: 'ML-DSA-44' })
 ```
+
+To generate a key pair with the highest security level, and set its controller:
+
+```js
+const keyPair = await MldsaMultikey.generate({
+  algorithm: 'ML-DSA-87',
+  controller: 'did:example:1234'
+})
+
+keyPair.publicKey.algorithm
+// 'ML-DSA-87'
+keyPair.id
+// 'did:example:1234#zQm...'
+```
+
+See [Algorithms and parameter sets](#algorithms-and-parameter-sets) for how to
+choose between them.
 
 ### Importing a key pair from storage
 
@@ -154,7 +217,7 @@ await keyPair.export({publicKey: true, secretKey: true});
   id: 'did:example:1234#zQmartQdEuERvHcqLnjGTiNkCfAW7LqvLBEofCnETp6FtNp',
   controller: 'did:example:1234',
   publicKeyMultibase: 'ukCQbQWUQXUiqckKYr2NHC2E6QrYgnUSZkmu28lnISswW5fHA1E4JJYb...',
-  secretKeyMultibase: 'ulyYbQWUQXUiqckKYr2NHC2E6QrYgnUSZkmu28lnISswW5W8sui0fd84f...'
+  secretKeyMultibase: 'umiacJostvb0Soq6sz6uPIuJnHRGsrU1bqvJEaIEdWJVjwQ'
 }
 ```
 
@@ -164,7 +227,7 @@ In order to perform a cryptographic signature, you need to create a `sign`
 function, and then invoke it.
 
 ```js
-const keyPair = await MldsaMultikey.generate({ algorithm: 'ML-DSA-44' })
+const keyPair = await MldsaMultikey.generate({ algorithm: 'ML-DSA-87' })
 
 const { sign } = keyPair.signer()
 
@@ -172,6 +235,9 @@ const { sign } = keyPair.signer()
 const data = new TextEncoder().encode('test data goes here')
 // Signing also outputs a Uint8Array, which you can serialize to text etc.
 const signature = await sign({ data })
+
+signature.length
+// 4627 (an ML-DSA-87 signature)
 ```
 
 ### Creating a verifier function
@@ -186,6 +252,13 @@ const { verify } = keyPair.verifier()
 const valid = await verify({ data, signature })
 // true
 ```
+
+### Test vectors
+
+The test suite checks the library against third-party vectors: NIST ACVP key
+generation vectors, Project Wycheproof verification vectors, the example keys
+from RFC 9881 and RFC 9964, and signatures produced by OpenSSL. See
+[test/vectors/README.md](test/vectors/README.md) for the sources.
 
 ## Contribute
 

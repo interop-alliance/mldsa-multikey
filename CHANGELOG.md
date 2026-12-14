@@ -8,6 +8,10 @@
   the JavaScript implementation on demand.
 - React Native support, via the `react-native` field in `package.json`. Requires
   the `react-native-get-random-values` polyfill (optional `peerDependency`).
+- Known-answer tests against NIST ACVP, Project Wycheproof, RFC 9881, RFC 9964
+  and OpenSSL-produced test vectors (`test/vectors/`).
+- README section on the ML-DSA parameter sets.
+- Export the `ALGORITHM` constant with the supported parameter set names.
 
 ### Changed
 
@@ -23,6 +27,13 @@
   seed instead of the expanded secret key. The result can be passed to
   `fromRaw()`.
 - Switch to pnpm, vitest and playwright; adopt eslint 10 and prettier 3.
+
+### Fixed
+
+- Importing a public key of the wrong length for its parameter set now throws a
+  `TypeError`. This applies to `from()`, `fromJwk()` and `fromRaw()`.
+- `export({ raw: true, secretKey: true })` on a key pair with no secret key
+  returns a result without `secretKey`. It used to throw an unrelated error.
 
 ## 1.0.0 - 2026-05-26
 
