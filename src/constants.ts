@@ -1,6 +1,8 @@
 /*!
  * Copyright (c) 2023-2026 Digital Bazaar, Inc.
  */
+import type { MldsaAlgorithm } from './types.js'
+
 /**
  * Names of the supported ML-DSA parameter sets, as used by WebCrypto.
  */
@@ -9,11 +11,6 @@ export const ALGORITHM = {
   MLDSA65: 'ML-DSA-65',
   MLDSA87: 'ML-DSA-87'
 } as const
-
-/**
- * Whether generated key pairs are extractable.
- */
-export const EXTRACTABLE = true
 
 /**
  * URL of the Multikey JSON-LD context, version 1.
@@ -54,24 +51,6 @@ export const MULTICODEC_MLDSA65_PUBLIC_KEY_HEADER = new Uint8Array([0x91, 0x24])
 export const MULTICODEC_MLDSA87_PUBLIC_KEY_HEADER = new Uint8Array([0x92, 0x24])
 
 /**
- * Multicodec header for an ML-DSA-44 expanded private key.
- * It is the `mldsa-44-priv` code (0x1317), varint-encoded as [0x97, 0x26].
- */
-export const MULTICODEC_MLDSA44_SECRET_KEY_HEADER = new Uint8Array([0x97, 0x26])
-
-/**
- * Multicodec header for an ML-DSA-65 expanded private key.
- * It is the `mldsa-65-priv` code (0x1318), varint-encoded as [0x98, 0x26].
- */
-export const MULTICODEC_MLDSA65_SECRET_KEY_HEADER = new Uint8Array([0x98, 0x26])
-
-/**
- * Multicodec header for an ML-DSA-87 expanded private key.
- * It is the `mldsa-87-priv` code (0x1319), varint-encoded as [0x99, 0x26].
- */
-export const MULTICODEC_MLDSA87_SECRET_KEY_HEADER = new Uint8Array([0x99, 0x26])
-
-/**
  * Multicodec header for an ML-DSA-44 32-byte private key seed.
  * It is the `mldsa-44-priv-seed` code (0x131a), varint-encoded as [0x9a, 0x26].
  */
@@ -96,16 +75,42 @@ export const MULTICODEC_MLDSA87_SECRET_KEY_SEED_HEADER = new Uint8Array([
 ])
 
 /**
- * Name of the hash function associated with ML-DSA-44.
+ * The multicodec headers and raw public key length, in bytes, of each ML-DSA
+ * parameter set.
  */
-export const MLDSA44_HASH = 'SHA-256'
+export const MLDSA_PARAMS: Record<
+  MldsaAlgorithm,
+  {
+    publicKeyHeader: Uint8Array
+    secretKeySeedHeader: Uint8Array
+    publicKeyLength: number
+  }
+> = {
+  [ALGORITHM.MLDSA44]: {
+    publicKeyHeader: MULTICODEC_MLDSA44_PUBLIC_KEY_HEADER,
+    secretKeySeedHeader: MULTICODEC_MLDSA44_SECRET_KEY_SEED_HEADER,
+    publicKeyLength: 1312
+  },
+  [ALGORITHM.MLDSA65]: {
+    publicKeyHeader: MULTICODEC_MLDSA65_PUBLIC_KEY_HEADER,
+    secretKeySeedHeader: MULTICODEC_MLDSA65_SECRET_KEY_SEED_HEADER,
+    publicKeyLength: 1952
+  },
+  [ALGORITHM.MLDSA87]: {
+    publicKeyHeader: MULTICODEC_MLDSA87_PUBLIC_KEY_HEADER,
+    secretKeySeedHeader: MULTICODEC_MLDSA87_SECRET_KEY_SEED_HEADER,
+    publicKeyLength: 2592
+  }
+}
 
 /**
- * Name of the hash function associated with ML-DSA-65.
+ * Reports whether a value is the name of a supported ML-DSA parameter set.
+ *
+ * @param algorithm {string | undefined} The value to check.
+ * @returns {boolean} Whether the value is a supported algorithm name.
  */
-export const MLDSA65_HASH = 'SHA-384'
-
-/**
- * Name of the hash function associated with ML-DSA-87.
- */
-export const MLDSA87_HASH = 'SHA-512'
+export function isSupportedAlgorithm(
+  algorithm: string | undefined
+): algorithm is MldsaAlgorithm {
+  return algorithm !== undefined && Object.hasOwn(MLDSA_PARAMS, algorithm)
+}

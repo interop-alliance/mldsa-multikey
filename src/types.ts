@@ -31,16 +31,15 @@ export interface MldsaSecretKey {
 export type MldsaKey = MldsaPublicKey | MldsaSecretKey
 
 /**
- * A JWK with the "AKP" key type.
+ * A JWK with the "AKP" key type. It holds a public key, a secret key seed, or
+ * both.
  */
-export interface MldsaJwk {
-  kty: string
-  alg?: string
+export type MldsaJwk = {
+  kty: 'AKP'
+  alg?: MldsaAlgorithm
   key_ops?: string[]
   ext?: boolean
-  pub?: string
-  priv?: string
-}
+} & ({ pub: string; priv?: string } | { pub?: string; priv: string })
 
 /**
  * The JSON Multikey serialization of a key pair.

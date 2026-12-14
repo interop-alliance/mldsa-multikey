@@ -38,9 +38,9 @@ for (const algorithm of ['ML-DSA-44', 'ML-DSA-65', 'ML-DSA-87']) {
       const publicKey = {
         type: 'public',
         algorithm,
-        _keyBytes: await native.derivePublicKey({ algorithm, seed })
+        _keyBytes: await native.derivePublicKey({ secretKey })
       }
-      const nobleKeyBytes = await noble.derivePublicKey({ algorithm, seed })
+      const nobleKeyBytes = await noble.derivePublicKey({ secretKey })
       const nativeSignature = await native.sign({ secretKey, data })
       const nobleSignature = await noble.sign({ secretKey, data })
       return {

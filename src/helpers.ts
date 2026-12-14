@@ -3,17 +3,38 @@
  */
 import {
   ALGORITHM,
+  MLDSA_PARAMS,
+  MULTIBASE_BASE58_HEADER,
   MULTIBASE_BASE64URL_HEADER,
-  MULTICODEC_MLDSA44_PUBLIC_KEY_HEADER,
-  MULTICODEC_MLDSA44_SECRET_KEY_SEED_HEADER,
-  MULTICODEC_MLDSA65_PUBLIC_KEY_HEADER,
-  MULTICODEC_MLDSA65_SECRET_KEY_SEED_HEADER,
-  MULTICODEC_MLDSA87_PUBLIC_KEY_HEADER,
-  MULTICODEC_MLDSA87_SECRET_KEY_SEED_HEADER
+  isSupportedAlgorithm
 } from './constants.js'
 import { base58btc as base58, base64url } from './baseX.js'
 import { sha256 } from '@noble/hashes/sha2.js'
 import type { MldsaAlgorithm } from './types.js'
+
+/**
+ * Finds the algorithm whose multicodec header matches the first two bytes of a
+ * Multikey.
+ *
+ * @param options {object}
+ * @param options.multikey {Uint8Array} The multicodec-prefixed key.
+ * @param options.header {'publicKeyHeader' | 'secretKeySeedHeader'} The kind
+ *   of header to match.
+ * @returns {MldsaAlgorithm | undefined} The ML-DSA parameter set name, or
+ *   `undefined` if no header matches.
+ */
+export function findAlgorithmByHeader({
+  multikey,
+  header
+}: {
+  multikey: Uint8Array
+  header: 'publicKeyHeader' | 'secretKeySeedHeader'
+}): MldsaAlgorithm | undefined {
+  return Object.values(ALGORITHM).find(algorithm => {
+    const expected = MLDSA_PARAMS[algorithm][header]
+    return multikey[0] === expected[0] && multikey[1] === expected[1]
+  })
+}
 
 /**
  * Gets the algorithm name from the header bytes of a public Multikey.
@@ -28,26 +49,14 @@ export function getAlgorithmFromPublicMultikey({
 }: {
   publicMultikey: Uint8Array
 }): MldsaAlgorithm {
-  if (
-    publicMultikey[0] === MULTICODEC_MLDSA44_PUBLIC_KEY_HEADER[0] &&
-    publicMultikey[1] === MULTICODEC_MLDSA44_PUBLIC_KEY_HEADER[1]
-  ) {
-    return ALGORITHM.MLDSA44
+  const algorithm = findAlgorithmByHeader({
+    multikey: publicMultikey,
+    header: 'publicKeyHeader'
+  })
+  if (!algorithm) {
+    throw new TypeError('Unsupported public multikey header.')
   }
-  if (
-    publicMultikey[0] === MULTICODEC_MLDSA65_PUBLIC_KEY_HEADER[0] &&
-    publicMultikey[1] === MULTICODEC_MLDSA65_PUBLIC_KEY_HEADER[1]
-  ) {
-    return ALGORITHM.MLDSA65
-  }
-  if (
-    publicMultikey[0] === MULTICODEC_MLDSA87_PUBLIC_KEY_HEADER[0] &&
-    publicMultikey[1] === MULTICODEC_MLDSA87_PUBLIC_KEY_HEADER[1]
-  ) {
-    return ALGORITHM.MLDSA87
-  }
-
-  throw new TypeError('Unsupported public multikey header.')
+  return algorithm
 }
 
 /**
@@ -63,26 +72,14 @@ export function getAlgorithmFromSecretMultikey({
 }: {
   secretMultikey: Uint8Array
 }): MldsaAlgorithm {
-  if (
-    secretMultikey[0] === MULTICODEC_MLDSA44_SECRET_KEY_SEED_HEADER[0] &&
-    secretMultikey[1] === MULTICODEC_MLDSA44_SECRET_KEY_SEED_HEADER[1]
-  ) {
-    return ALGORITHM.MLDSA44
+  const algorithm = findAlgorithmByHeader({
+    multikey: secretMultikey,
+    header: 'secretKeySeedHeader'
+  })
+  if (!algorithm) {
+    throw new TypeError('Unsupported secret multikey header.')
   }
-  if (
-    secretMultikey[0] === MULTICODEC_MLDSA65_SECRET_KEY_SEED_HEADER[0] &&
-    secretMultikey[1] === MULTICODEC_MLDSA65_SECRET_KEY_SEED_HEADER[1]
-  ) {
-    return ALGORITHM.MLDSA65
-  }
-  if (
-    secretMultikey[0] === MULTICODEC_MLDSA87_SECRET_KEY_SEED_HEADER[0] &&
-    secretMultikey[1] === MULTICODEC_MLDSA87_SECRET_KEY_SEED_HEADER[1]
-  ) {
-    return ALGORITHM.MLDSA87
-  }
-
-  throw new TypeError('Unsupported secret multikey header.')
+  return algorithm
 }
 
 /**
@@ -100,15 +97,10 @@ export function setSecretKeySeedHeader({
   algorithm: MldsaAlgorithm
   buffer: Uint8Array
 }): void {
-  if (algorithm === ALGORITHM.MLDSA44) {
-    buffer.set(MULTICODEC_MLDSA44_SECRET_KEY_SEED_HEADER)
-  } else if (algorithm === ALGORITHM.MLDSA65) {
-    buffer.set(MULTICODEC_MLDSA65_SECRET_KEY_SEED_HEADER)
-  } else if (algorithm === ALGORITHM.MLDSA87) {
-    buffer.set(MULTICODEC_MLDSA87_SECRET_KEY_SEED_HEADER)
-  } else {
+  if (!isSupportedAlgorithm(algorithm)) {
     throw new TypeError(`Unsupported algorithm "${algorithm}".`)
   }
+  buffer.set(MLDSA_PARAMS[algorithm].secretKeySeedHeader)
 }
 
 /**
@@ -155,7 +147,7 @@ export function publicKeyBytesToKeyId({
   multihash[0] = 0x12
   multihash[1] = 0x20
   multihash.set(digest, 2)
-  return 'z' + base58.encode(multihash)
+  return MULTIBASE_BASE58_HEADER + base58.encode(multihash)
 }
 
 /**
@@ -173,13 +165,8 @@ export function setPublicKeyHeader({
   algorithm: MldsaAlgorithm
   buffer: Uint8Array
 }): void {
-  if (algorithm === ALGORITHM.MLDSA44) {
-    buffer.set(MULTICODEC_MLDSA44_PUBLIC_KEY_HEADER)
-  } else if (algorithm === ALGORITHM.MLDSA65) {
-    buffer.set(MULTICODEC_MLDSA65_PUBLIC_KEY_HEADER)
-  } else if (algorithm === ALGORITHM.MLDSA87) {
-    buffer.set(MULTICODEC_MLDSA87_PUBLIC_KEY_HEADER)
-  } else {
+  if (!isSupportedAlgorithm(algorithm)) {
     throw new TypeError(`Unsupported algorithm "${algorithm}".`)
   }
+  buffer.set(MLDSA_PARAMS[algorithm].publicKeyHeader)
 }

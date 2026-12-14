@@ -70,26 +70,28 @@ export function isNativeSupported({
 }
 
 /**
- * Derives the raw public key bytes from a 32-byte seed. Uses native WebCrypto
+ * Derives the raw public key bytes from a secret key. Uses native WebCrypto
  * when available, and the JavaScript fallback otherwise.
  *
  * @param options {object}
- * @param options.algorithm {MldsaAlgorithm} The ML-DSA parameter set.
- * @param options.seed {Uint8Array} The 32-byte seed.
+ * @param options.secretKey {MldsaSecretKey} The secret key that holds the seed.
  * @returns {Promise<Uint8Array>} The raw public key bytes.
  */
 export async function derivePublicKey({
-  algorithm,
-  seed
+  secretKey
 }: {
-  algorithm: MldsaAlgorithm
-  seed: Uint8Array
+  secretKey: MldsaSecretKey
 }): Promise<Uint8Array> {
-  if (!(await isNativeSupported({ algorithm }))) {
+  if (!(await isNativeSupported({ algorithm: secretKey.algorithm }))) {
     const noble = await _loadNoble()
-    return noble.derivePublicKey({ algorithm, seed })
+    return noble.derivePublicKey({ secretKey })
   }
-  return _nativeDerivePublicKey({ algorithm, seed })
+  const subtle = _subtle()
+  const publicKey = await subtle.getPublicKey(
+    await _secretCryptoKey(secretKey),
+    ['verify']
+  )
+  return new Uint8Array(await subtle.exportKey('raw-public', publicKey))
 }
 
 /**
@@ -113,20 +115,9 @@ export async function sign({
     const noble = await _loadNoble()
     return noble.sign({ secretKey, data })
   }
-  let cryptoKey = SECRET_CRYPTO_KEYS.get(secretKey)
-  if (!cryptoKey) {
-    cryptoKey = _subtle().importKey(
-      'raw-seed',
-      secretKey._seedBytes,
-      { name: algorithm },
-      false,
-      ['sign']
-    )
-    SECRET_CRYPTO_KEYS.set(secretKey, cryptoKey)
-  }
   const signature = await _subtle().sign(
     { name: algorithm },
-    await cryptoKey,
+    await _secretCryptoKey(secretKey),
     data
   )
   return new Uint8Array(signature)
@@ -201,30 +192,25 @@ function _loadNoble(): Promise<typeof import('./crypto-noble.js')> {
 }
 
 /**
- * Derives the raw public key bytes from a 32-byte seed using native WebCrypto.
+ * Gets the native key for a secret key. The seed is imported once per key
+ * object and the result is cached.
  *
- * @param options {object}
- * @param options.algorithm {MldsaAlgorithm} The ML-DSA parameter set.
- * @param options.seed {Uint8Array} The 32-byte seed.
- * @returns {Promise<Uint8Array>} The raw public key bytes.
+ * @param secretKey {MldsaSecretKey} The secret key that holds the seed.
+ * @returns {Promise<CryptoKey>} The native secret key.
  */
-async function _nativeDerivePublicKey({
-  algorithm,
-  seed
-}: {
-  algorithm: MldsaAlgorithm
-  seed: Uint8Array
-}): Promise<Uint8Array> {
-  const subtle = _subtle()
-  const privateKey = await subtle.importKey(
-    'raw-seed',
-    seed,
-    { name: algorithm },
-    false,
-    ['sign']
-  )
-  const publicKey = await subtle.getPublicKey(privateKey, ['verify'])
-  return new Uint8Array(await subtle.exportKey('raw-public', publicKey))
+function _secretCryptoKey(secretKey: MldsaSecretKey): Promise<CryptoKey> {
+  let cryptoKey = SECRET_CRYPTO_KEYS.get(secretKey)
+  if (!cryptoKey) {
+    cryptoKey = _subtle().importKey(
+      'raw-seed',
+      secretKey._seedBytes,
+      { name: secretKey.algorithm },
+      false,
+      ['sign']
+    )
+    SECRET_CRYPTO_KEYS.set(secretKey, cryptoKey)
+  }
+  return cryptoKey
 }
 
 /**

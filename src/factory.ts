@@ -31,7 +31,7 @@ export function createSigner({
   return {
     algorithm,
     id,
-    async sign({ data }: { data: Uint8Array } = {} as never) {
+    async sign({ data }: { data: Uint8Array }) {
       return sign({ secretKey, data })
     }
   }
@@ -59,12 +59,13 @@ export function createVerifier({
   return {
     algorithm,
     id,
-    async verify(
-      {
-        data,
-        signature
-      }: { data: Uint8Array; signature: Uint8Array } = {} as never
-    ) {
+    async verify({
+      data,
+      signature
+    }: {
+      data: Uint8Array
+      signature: Uint8Array
+    }) {
       return verify({ publicKey, signature, data })
     }
   }

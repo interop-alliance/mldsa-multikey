@@ -24,20 +24,25 @@ describe.each(ALGORITHMS)('crypto-browser %s', async algorithm => {
     publicKey: MldsaPublicKey
     secretKey: MldsaSecretKey
   }> {
+    const secretKey: MldsaSecretKey = {
+      type: 'private',
+      algorithm,
+      _seedBytes: seed
+    }
     return {
       publicKey: {
         type: 'public',
         algorithm,
-        _keyBytes: await noble.derivePublicKey({ algorithm, seed })
+        _keyBytes: await noble.derivePublicKey({ secretKey })
       },
-      secretKey: { type: 'private', algorithm, _seedBytes: seed }
+      secretKey
     }
   }
 
   describe.skipIf(!supported)('native WebCrypto', () => {
     it('derives the same public key as the JavaScript backend', async () => {
-      const { publicKey } = await createKeys()
-      const derived = await native.derivePublicKey({ algorithm, seed })
+      const { publicKey, secretKey } = await createKeys()
+      const derived = await native.derivePublicKey({ secretKey })
       expect(derived).toEqual(publicKey._keyBytes)
     })
 

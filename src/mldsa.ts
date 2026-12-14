@@ -1,8 +1,9 @@
 /*!
  * Copyright (c) 2023-2026 Digital Bazaar, Inc.
  */
-import { ALGORITHM } from './constants.js'
+import { MLDSA_PARAMS, isSupportedAlgorithm } from './constants.js'
 import { base64url } from './baseX.js'
+import { equalBytes } from '@noble/post-quantum/utils.js'
 import {
   derivePublicKey,
   sign as signBytes,
@@ -17,23 +18,9 @@ import type {
 } from './types.js'
 
 /**
- * The supported algorithm names.
- */
-const ALGORITHMS: string[] = Object.values(ALGORITHM)
-
-/**
  * The length of an ML-DSA secret key seed, in bytes.
  */
 const SEED_BYTE_LENGTH = 32
-
-/**
- * The length of a raw ML-DSA public key for each parameter set, in bytes.
- */
-const PUBLIC_KEY_BYTE_LENGTHS: Record<MldsaAlgorithm, number> = {
-  [ALGORITHM.MLDSA44]: 1312,
-  [ALGORITHM.MLDSA65]: 1952,
-  [ALGORITHM.MLDSA87]: 2592
-}
 
 /**
  * Generates a new ML-DSA key pair from a random 32-byte seed.
@@ -43,9 +30,11 @@ const PUBLIC_KEY_BYTE_LENGTHS: Record<MldsaAlgorithm, number> = {
  * @returns {Promise<{ publicKey: MldsaPublicKey, secretKey: MldsaSecretKey }>}
  *   The generated key pair.
  */
-export async function generateKey(
-  { algorithm }: { algorithm: MldsaAlgorithm } = {} as never
-): Promise<{
+export async function generateKey({
+  algorithm
+}: {
+  algorithm: MldsaAlgorithm
+}): Promise<{
   publicKey: MldsaPublicKey
   secretKey: MldsaSecretKey
 }> {
@@ -53,19 +42,18 @@ export async function generateKey(
   const seed = globalThis.crypto.getRandomValues(
     new Uint8Array(SEED_BYTE_LENGTH)
   )
-  const pubBytes = await derivePublicKey({ algorithm, seed })
-  return {
-    publicKey: {
-      type: 'public',
-      algorithm,
-      _keyBytes: pubBytes
-    },
-    secretKey: {
-      type: 'private',
-      algorithm,
-      _seedBytes: seed
-    }
+  const secretKey: MldsaSecretKey = {
+    type: 'private',
+    algorithm,
+    _seedBytes: seed
   }
+  // deriving from the key object lets the backend cache its work for signing
+  const publicKey: MldsaPublicKey = {
+    type: 'public',
+    algorithm,
+    _keyBytes: await derivePublicKey({ secretKey })
+  }
+  return { publicKey, secretKey }
 }
 
 /**
@@ -76,12 +64,13 @@ export async function generateKey(
  * @param options.data {Uint8Array} The data to sign.
  * @returns {Promise<Uint8Array>} The signature bytes.
  */
-export async function sign(
-  {
-    secretKey,
-    data
-  }: { secretKey: MldsaSecretKey; data: Uint8Array } = {} as never
-): Promise<Uint8Array> {
+export async function sign({
+  secretKey,
+  data
+}: {
+  secretKey: MldsaSecretKey
+  data: Uint8Array
+}): Promise<Uint8Array> {
   if (!(data instanceof Uint8Array)) {
     throw new TypeError('"data" must be a Uint8Array.')
   }
@@ -99,17 +88,15 @@ export async function sign(
  * @param options.data {Uint8Array} The data that was signed.
  * @returns {Promise<boolean>} Whether the signature is valid.
  */
-export async function verify(
-  {
-    publicKey,
-    signature,
-    data
-  }: {
-    publicKey: MldsaPublicKey
-    signature: Uint8Array
-    data: Uint8Array
-  } = {} as never
-): Promise<boolean> {
+export async function verify({
+  publicKey,
+  signature,
+  data
+}: {
+  publicKey: MldsaPublicKey
+  signature: Uint8Array
+  data: Uint8Array
+}): Promise<boolean> {
   if (!(data instanceof Uint8Array)) {
     throw new TypeError('"data" must be a Uint8Array.')
   }
@@ -147,17 +134,15 @@ export function importKey(options: {
   keyData: MldsaJwk
   algorithm: MldsaAlgorithm
 }): Promise<MldsaKey>
-export async function importKey(
-  {
-    format,
-    keyData,
-    algorithm
-  }: {
-    format: string
-    keyData: Uint8Array | MldsaJwk
-    algorithm: MldsaAlgorithm
-  } = {} as never
-): Promise<MldsaKey> {
+export async function importKey({
+  format,
+  keyData,
+  algorithm
+}: {
+  format: string
+  keyData: Uint8Array | MldsaJwk
+  algorithm: MldsaAlgorithm
+}): Promise<MldsaKey> {
   _assertAlgorithm(algorithm)
 
   if (format === 'raw-public') {
@@ -198,21 +183,24 @@ export async function importKey(
  * @param options.key {MldsaKey} The key to export.
  * @returns {MldsaJwk} The JWK.
  */
-export function exportKeyAsJwk(
-  { key }: { key: MldsaKey } = {} as never
-): MldsaJwk {
-  const jwk: MldsaJwk = {
-    kty: 'AKP',
-    alg: key.algorithm,
-    key_ops: key.type === 'public' ? ['verify'] : ['sign'],
-    ext: true
-  }
+export function exportKeyAsJwk({ key }: { key: MldsaKey }): MldsaJwk {
+  const { algorithm: alg } = key
   if (key.type === 'public') {
-    jwk.pub = base64url.encode(key._keyBytes)
-  } else {
-    jwk.priv = base64url.encode(key._seedBytes)
+    return {
+      kty: 'AKP',
+      alg,
+      key_ops: ['verify'],
+      ext: true,
+      pub: base64url.encode(key._keyBytes)
+    }
   }
-  return jwk
+  return {
+    kty: 'AKP',
+    alg,
+    key_ops: ['sign'],
+    ext: true,
+    priv: base64url.encode(key._seedBytes)
+  }
 }
 
 /**
@@ -222,7 +210,7 @@ export function exportKeyAsJwk(
  * @returns {void}
  */
 function _assertAlgorithm(algorithm: string): void {
-  if (!ALGORITHMS.includes(algorithm)) {
+  if (!isSupportedAlgorithm(algorithm)) {
     throw new TypeError(`Unsupported algorithm "${algorithm}".`)
   }
 }
@@ -255,7 +243,7 @@ function _assertPublicKeyLength({
   algorithm: MldsaAlgorithm
   keyBytes: Uint8Array
 }): void {
-  const expectedLength = PUBLIC_KEY_BYTE_LENGTHS[algorithm]
+  const expectedLength = MLDSA_PARAMS[algorithm].publicKeyLength
   if (keyBytes.length !== expectedLength) {
     throw new TypeError(
       `${algorithm} public key must be ${expectedLength} bytes.`
@@ -303,25 +291,22 @@ async function _importJwk({
   }
 
   if (jwk.priv !== undefined) {
-    const seedBytes = base64url.decode(jwk.priv)
-    _assertSeed(seedBytes)
+    const secretKey: MldsaSecretKey = {
+      type: 'private',
+      algorithm,
+      _seedBytes: base64url.decode(jwk.priv)
+    }
+    _assertSeed(secretKey._seedBytes)
     if (jwk.pub) {
-      const derivedPub = await derivePublicKey({ algorithm, seed: seedBytes })
+      const derivedPub = await derivePublicKey({ secretKey })
       const suppliedPub = base64url.decode(jwk.pub)
-      if (
-        suppliedPub.length !== derivedPub.length ||
-        !suppliedPub.every((b, i) => b === derivedPub[i])
-      ) {
+      if (!equalBytes(suppliedPub, derivedPub)) {
         throw new TypeError(
           'JWK "pub" does not match public key derived from "priv".'
         )
       }
     }
-    return {
-      type: 'private',
-      algorithm,
-      _seedBytes: seedBytes
-    }
+    return secretKey
   }
 
   if (!jwk.pub) {

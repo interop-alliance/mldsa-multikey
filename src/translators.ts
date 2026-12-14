@@ -5,11 +5,6 @@ import { MULTIKEY_CONTEXT_V1_URL, MULTIKEY_TYPE } from './constants.js'
 import type { SerializedMultikey } from './types.js'
 
 /**
- * The key `type` values that can be converted to a Multikey.
- */
-const VALID_MLDSA_TYPES = new Set<string | undefined>([MULTIKEY_TYPE])
-
-/**
  * Converts a key pair to Multikey format.
  *
  * @param options {object}
@@ -21,14 +16,14 @@ export async function toMultikey({
 }: {
   keyPair: SerializedMultikey
 }): Promise<SerializedMultikey> {
-  if (!VALID_MLDSA_TYPES.has(keyPair.type)) {
+  if (keyPair.type !== MULTIKEY_TYPE) {
     throw new TypeError(`Unsupported key type "${keyPair.type}".`)
   }
 
   return {
     '@context': MULTIKEY_CONTEXT_V1_URL,
     id: keyPair.id,
-    type: 'Multikey',
+    type: MULTIKEY_TYPE,
     controller: keyPair.controller,
     publicKeyMultibase: keyPair.publicKeyMultibase,
     secretKeyMultibase: keyPair.secretKeyMultibase
