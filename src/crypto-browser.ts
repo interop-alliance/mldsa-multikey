@@ -8,7 +8,9 @@
  */
 import type { MldsaAlgorithm, MldsaPublicKey, MldsaSecretKey } from './types.js'
 
-// ML-DSA additions to WebCrypto that the DOM typings do not cover yet
+/**
+ * ML-DSA additions to WebCrypto that the DOM typings do not cover yet.
+ */
 interface MldsaSubtleCrypto {
   importKey(
     format: 'raw-public' | 'raw-seed',
@@ -32,14 +34,28 @@ interface MldsaSubtleCrypto {
   ): Promise<boolean>
 }
 
-// Result of the native support check, per algorithm
+/**
+ * Caches the result of the native support check for each algorithm.
+ */
 const NATIVE_SUPPORT = new Map<MldsaAlgorithm, Promise<boolean>>()
 
-// Native keys, imported once per key object
+/**
+ * Caches native secret keys, imported once per key object.
+ */
 const SECRET_CRYPTO_KEYS = new WeakMap<MldsaSecretKey, Promise<CryptoKey>>()
+/**
+ * Caches native public keys, imported once per key object.
+ */
 const PUBLIC_CRYPTO_KEYS = new WeakMap<MldsaPublicKey, Promise<CryptoKey>>()
 
-// Reports whether the browser natively supports the given ML-DSA algorithm.
+/**
+ * Reports whether the browser natively supports the given ML-DSA algorithm.
+ * The check runs once per algorithm and the result is cached.
+ *
+ * @param options {object}
+ * @param options.algorithm {MldsaAlgorithm} The ML-DSA parameter set.
+ * @returns {Promise<boolean>} Whether native support is available.
+ */
 export function isNativeSupported({
   algorithm
 }: {
@@ -53,7 +69,15 @@ export function isNativeSupported({
   return supported
 }
 
-// Derives the raw public key bytes from a 32-byte seed.
+/**
+ * Derives the raw public key bytes from a 32-byte seed. Uses native WebCrypto
+ * when available, and the JavaScript fallback otherwise.
+ *
+ * @param options {object}
+ * @param options.algorithm {MldsaAlgorithm} The ML-DSA parameter set.
+ * @param options.seed {Uint8Array} The 32-byte seed.
+ * @returns {Promise<Uint8Array>} The raw public key bytes.
+ */
 export async function derivePublicKey({
   algorithm,
   seed
@@ -68,7 +92,15 @@ export async function derivePublicKey({
   return _nativeDerivePublicKey({ algorithm, seed })
 }
 
-// Signs data using ML-DSA.
+/**
+ * Signs data using ML-DSA. Uses native WebCrypto when available, and the
+ * JavaScript fallback otherwise.
+ *
+ * @param options {object}
+ * @param options.secretKey {MldsaSecretKey} The secret key to sign with.
+ * @param options.data {Uint8Array} The data to sign.
+ * @returns {Promise<Uint8Array>} The signature bytes.
+ */
 export async function sign({
   secretKey,
   data
@@ -100,7 +132,17 @@ export async function sign({
   return new Uint8Array(signature)
 }
 
-// Verifies a signature over data using ML-DSA.
+/**
+ * Verifies a signature over data using ML-DSA. Uses native WebCrypto when
+ * available, and the JavaScript fallback otherwise. Resolves to `false` if the
+ * native verification throws.
+ *
+ * @param options {object}
+ * @param options.publicKey {MldsaPublicKey} The public key to verify with.
+ * @param options.signature {Uint8Array} The signature bytes.
+ * @param options.data {Uint8Array} The data that was signed.
+ * @returns {Promise<boolean>} Whether the signature is valid.
+ */
 export async function verify({
   publicKey,
   signature,
@@ -138,15 +180,34 @@ export async function verify({
   }
 }
 
+/**
+ * Returns the WebCrypto `subtle` object, typed with the ML-DSA additions.
+ *
+ * @returns {MldsaSubtleCrypto} The `SubtleCrypto` instance.
+ */
 function _subtle(): MldsaSubtleCrypto {
   return globalThis.crypto.subtle as unknown as MldsaSubtleCrypto
 }
 
-// Loaded on demand so that bundlers can split it out of the main chunk.
+/**
+ * Loads the JavaScript implementation on demand, so that bundlers can split it
+ * out of the main chunk.
+ *
+ * @returns {Promise<typeof import('./crypto-noble.js')>} The noble backend
+ *   module.
+ */
 function _loadNoble(): Promise<typeof import('./crypto-noble.js')> {
   return import('./crypto-noble.js')
 }
 
+/**
+ * Derives the raw public key bytes from a 32-byte seed using native WebCrypto.
+ *
+ * @param options {object}
+ * @param options.algorithm {MldsaAlgorithm} The ML-DSA parameter set.
+ * @param options.seed {Uint8Array} The 32-byte seed.
+ * @returns {Promise<Uint8Array>} The raw public key bytes.
+ */
 async function _nativeDerivePublicKey({
   algorithm,
   seed
@@ -166,8 +227,15 @@ async function _nativeDerivePublicKey({
   return new Uint8Array(await subtle.exportKey('raw-public', publicKey))
 }
 
-// Runs a full derive + sign + verify round trip, since the presence of the
-// WebCrypto methods alone does not show that ML-DSA is implemented.
+/**
+ * Checks for native ML-DSA support. Runs a full derive, sign and verify round
+ * trip, since the presence of the WebCrypto methods alone does not show that
+ * ML-DSA is implemented.
+ *
+ * @param options {object}
+ * @param options.algorithm {MldsaAlgorithm} The ML-DSA parameter set.
+ * @returns {Promise<boolean>} Whether native support is available.
+ */
 async function _checkNativeSupport({
   algorithm
 }: {

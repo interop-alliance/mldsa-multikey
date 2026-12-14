@@ -15,7 +15,14 @@ import { base58btc as base58, base64url } from './baseX.js'
 import { sha256 } from '@noble/hashes/sha2.js'
 import type { MldsaAlgorithm } from './types.js'
 
-// retrieves algorithm name from public Multikey header bytes
+/**
+ * Gets the algorithm name from the header bytes of a public Multikey.
+ *
+ * @param options {object}
+ * @param options.publicMultikey {Uint8Array} The multicodec-prefixed public
+ *   key.
+ * @returns {MldsaAlgorithm} The ML-DSA parameter set name.
+ */
 export function getAlgorithmFromPublicMultikey({
   publicMultikey
 }: {
@@ -43,7 +50,14 @@ export function getAlgorithmFromPublicMultikey({
   throw new TypeError('Unsupported public multikey header.')
 }
 
-// retrieves algorithm name from secret Multikey header bytes
+/**
+ * Gets the algorithm name from the header bytes of a secret Multikey.
+ *
+ * @param options {object}
+ * @param options.secretMultikey {Uint8Array} The multicodec-prefixed secret key
+ *   seed.
+ * @returns {MldsaAlgorithm} The ML-DSA parameter set name.
+ */
 export function getAlgorithmFromSecretMultikey({
   secretMultikey
 }: {
@@ -71,7 +85,14 @@ export function getAlgorithmFromSecretMultikey({
   throw new TypeError('Unsupported secret multikey header.')
 }
 
-// sets secret key seed header bytes on key pair
+/**
+ * Writes the multicodec secret key seed header for an algorithm into a buffer.
+ *
+ * @param options {object}
+ * @param options.algorithm {MldsaAlgorithm} The ML-DSA parameter set.
+ * @param options.buffer {Uint8Array} The buffer that receives the header bytes.
+ * @returns {void}
+ */
 export function setSecretKeySeedHeader({
   algorithm,
   buffer
@@ -90,8 +111,15 @@ export function setSecretKeySeedHeader({
   }
 }
 
-// creates a base58btc-encoded multihash key id fragment from a base64url
-// multibase-encoded public key
+/**
+ * Creates a key id fragment from a base64url multibase-encoded public key.
+ * The fragment is a base58btc-encoded multihash.
+ *
+ * @param options {object}
+ * @param options.publicKeyMultibase {string} The multibase-encoded Multikey
+ *   public key.
+ * @returns {string} The key id fragment.
+ */
 export function publicKeyMultibaseToKeyId({
   publicKeyMultibase
 }: {
@@ -109,8 +137,14 @@ export function publicKeyMultibaseToKeyId({
   return publicKeyBytesToKeyId({ publicKeyBytes })
 }
 
-// creates a base58btc-encoded multihash key id fragment from raw public key
-// bytes; uses SHA-256 (0x12) multihash header
+/**
+ * Creates a key id fragment from raw public key bytes. The fragment is a
+ * base58btc-encoded SHA-256 multihash, which uses the 0x12 multihash header.
+ *
+ * @param options {object}
+ * @param options.publicKeyBytes {Uint8Array} The raw public key bytes.
+ * @returns {string} The key id fragment.
+ */
 export function publicKeyBytesToKeyId({
   publicKeyBytes
 }: {
@@ -124,7 +158,14 @@ export function publicKeyBytesToKeyId({
   return 'z' + base58.encode(multihash)
 }
 
-// sets public key header bytes on key pair
+/**
+ * Writes the multicodec public key header for an algorithm into a buffer.
+ *
+ * @param options {object}
+ * @param options.algorithm {MldsaAlgorithm} The ML-DSA parameter set.
+ * @param options.buffer {Uint8Array} The buffer that receives the header bytes.
+ * @returns {void}
+ */
 export function setPublicKeyHeader({
   algorithm,
   buffer

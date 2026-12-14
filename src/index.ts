@@ -39,7 +39,17 @@ export type {
   Verifier
 } from './types.js'
 
-// generates ML-DSA key pair
+/**
+ * Generates an ML-DSA key pair.
+ *
+ * @param [options] {object}
+ * @param [options.id] {string} The key id. Derived from the controller and
+ *   public key if omitted and a controller is given.
+ * @param [options.controller] {string} The key controller.
+ * @param [options.algorithm] {MldsaAlgorithm} The ML-DSA parameter set.
+ *   Defaults to ML-DSA-44.
+ * @returns {Promise<MldsaKeyPair>} The generated key pair.
+ */
 export async function generate({
   id,
   controller,
@@ -66,7 +76,14 @@ export async function generate({
   return keyPairInterface
 }
 
-// imports ML-DSA key pair from JSON Multikey
+/**
+ * Imports an ML-DSA key pair from a JSON Multikey.
+ *
+ * @param [options] {object}
+ * @param [options.key] {SerializedMultikey & { publicKeyJwk?: MldsaJwk }} The
+ *   Multikey, or a key with a `publicKeyJwk`.
+ * @returns {Promise<MldsaKeyPair>} The imported key pair.
+ */
 export async function from({
   key
 }: {
@@ -110,7 +127,17 @@ export async function from({
   return _createKeyPairInterface({ keyPair: multikey })
 }
 
-// imports key pair from JWK
+/**
+ * Imports a key pair from a JWK.
+ *
+ * @param options {object}
+ * @param options.jwk {MldsaJwk} The JWK with the "AKP" key type.
+ * @param [options.secretKey] {boolean} Whether to import the secret key, if the
+ *   JWK has one.
+ * @param [options.id] {string} The key id.
+ * @param [options.controller] {string} The key controller.
+ * @returns {Promise<MldsaKeyPair>} The imported key pair.
+ */
 export async function fromJwk(
   {
     jwk,
@@ -146,7 +173,15 @@ export async function fromJwk(
   return from({ key: multikey })
 }
 
-// converts key pair to JWK
+/**
+ * Converts a key pair to a JWK.
+ *
+ * @param options {object}
+ * @param options.keyPair {ImportedKeyPair | SerializedMultikey} The key pair.
+ * @param [options.secretKey] {boolean} Whether to include the secret key, if
+ *   the key pair has one.
+ * @returns {Promise<MldsaJwk>} The JWK.
+ */
 export async function toJwk(
   {
     keyPair: keyPairInput,
@@ -170,7 +205,17 @@ export async function toJwk(
   return exportKeyAsJwk({ key: keyPair.publicKey })
 }
 
-// raw import from publicKey bytes and optional secretKey seed bytes
+/**
+ * Imports a key pair from raw public key bytes and optional secret key seed
+ * bytes.
+ *
+ * @param options {object}
+ * @param [options.algorithm] {MldsaAlgorithm} The ML-DSA parameter set.
+ *   Defaults to ML-DSA-44.
+ * @param [options.secretKey] {Uint8Array} The 32-byte secret key seed.
+ * @param options.publicKey {Uint8Array} The raw public key bytes.
+ * @returns {Promise<MldsaKeyPair>} The imported key pair.
+ */
 export async function fromRaw(
   {
     algorithm = ALGORITHM.MLDSA44,
@@ -212,7 +257,13 @@ export async function fromRaw(
   return from({ key: multikey })
 }
 
-// augments key pair with useful metadata and utilities
+/**
+ * Augments a key pair with useful metadata and utilities.
+ *
+ * @param options {object}
+ * @param options.keyPair {ImportedKeyPair | SerializedMultikey} The key pair.
+ * @returns {Promise<MldsaKeyPair>} The augmented key pair.
+ */
 async function _createKeyPairInterface({
   keyPair: keyPairInput
 }: {
@@ -275,7 +326,12 @@ async function _createKeyPairInterface({
   return keyPairInterface
 }
 
-// checks if key pair is in Multikey format
+/**
+ * Asserts that a key is in Multikey format. Throws if it is not.
+ *
+ * @param key {any} The value to check.
+ * @returns {void}
+ */
 function _assertMultikey(key: any): void {
   if (!(key && typeof key === 'object')) {
     throw new TypeError('"key" must be an object.')

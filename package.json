@@ -68,7 +68,7 @@
   "packageManager": "pnpm@11.5.0",
   "scripts": {
     "build": "pnpm run clear && tsc",
-    "clear": "rimraf dist/*",
+    "clear": "rimraf dist",
     "dev": "vite",
     "fix": "eslint --fix src test && pnpm run format",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\" \"*.md\"",
@@ -77,7 +77,7 @@
     "rebuild": "pnpm run clear && pnpm run build",
     "typecheck": "tsc -p tsconfig.dev.json",
     "test": "pnpm run fix && pnpm run lint && pnpm run typecheck && pnpm run test:node && pnpm run test:browser",
-    "test:browser": "playwright test",
+    "test:browser": "pnpm run build && playwright test",
     "test:node": "vitest run",
     "test:coverage": "vitest run --coverage"
   },

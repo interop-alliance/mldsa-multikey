@@ -120,6 +120,9 @@ line:
 Do not use the inline `@param {{ prop: type }}` style. Use `@returns {type}`
 whenever possible.
 
+Every function header documents its parameters and return value, including
+private helpers. Follow each type with a short description.
+
 ## Error Handling
 
 - Use `err` (not `e`) as the catch variable name
@@ -129,9 +132,11 @@ whenever possible.
 
 ## Comments
 
-- Use `/** */` JSDoc-style block comments for file, class, and function headers
-  (including the one-paragraph "what this file does" header at the top of a
-  module).
+- Use `/** */` JSDoc-style block comments for file, class, function, type,
+  interface, and module-level constant headers (including the one-paragraph
+  "what this file does" header at the top of a module).
+- Write header comments as full sentences. Start with a capital letter and end
+  with a period.
 - Always use the multi-line form for `/** */` blocks, even for a single sentence
   — never the collapsed `/** text */` form:
 
