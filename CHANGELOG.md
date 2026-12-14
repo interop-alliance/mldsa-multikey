@@ -1,11 +1,16 @@
 # @interop/mldsa-multikey ChangeLog
 
-## 2.1.0 - 2026-12-13
+## 2.2.0 - TBD
 
 ### Added
 
 - `generate()` takes an optional 32-byte `seed`, and generates the key pair from
   it instead of from a random seed.
+
+## 2.1.0 - 2026-12-13
+
+### Added
+
 - Export `publicKeyMultibaseToKeyId()`, which derives the short `zQm...` key id
   fragment from a `publicKeyMultibase`.
 
