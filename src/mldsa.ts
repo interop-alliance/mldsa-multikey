@@ -57,6 +57,49 @@ export async function generateKey({
 }
 
 /**
+ * Derives the public key that belongs to a secret key.
+ *
+ * @param options {object}
+ * @param options.secretKey {MldsaSecretKey} The secret key.
+ * @returns {Promise<MldsaPublicKey>} The derived public key.
+ */
+export async function publicKeyFromSecretKey({
+  secretKey
+}: {
+  secretKey: MldsaSecretKey
+}): Promise<MldsaPublicKey> {
+  return {
+    type: 'public',
+    algorithm: secretKey.algorithm,
+    _keyBytes: await derivePublicKey({ secretKey })
+  }
+}
+
+/**
+ * Asserts that a public key is the one derived from a secret key. Throws if it
+ * is not.
+ *
+ * @param options {object}
+ * @param options.publicKey {MldsaPublicKey} The public key to check.
+ * @param options.secretKey {MldsaSecretKey} The secret key.
+ * @returns {Promise<void>} Resolves if the keys belong together.
+ */
+export async function assertKeyPairMatch({
+  publicKey,
+  secretKey
+}: {
+  publicKey: MldsaPublicKey
+  secretKey: MldsaSecretKey
+}): Promise<void> {
+  const derivedKeyBytes = await derivePublicKey({ secretKey })
+  if (!equalBytes(publicKey._keyBytes, derivedKeyBytes)) {
+    throw new TypeError(
+      'Public key does not match the public key derived from the secret key.'
+    )
+  }
+}
+
+/**
  * Signs data using ML-DSA.
  *
  * @param options {object}

@@ -8,7 +8,11 @@ import {
   isSupportedAlgorithm
 } from './constants.js'
 import { base64url } from './baseX.js'
-import { importKey } from './mldsa.js'
+import {
+  assertKeyPairMatch,
+  importKey,
+  publicKeyFromSecretKey
+} from './mldsa.js'
 import type {
   IMultikeyDocument,
   IPublicJWK,
@@ -63,6 +67,9 @@ export async function exportKeyPair({
   exported.id = keyPair.id
   exported.type = MULTIKEY_TYPE
   exported.controller = keyPair.controller
+  if (keyPair.revoked !== undefined) {
+    exported.revoked = keyPair.revoked
+  }
 
   if (publicKey) {
     exported.publicKeyMultibase = publicKeyToMultibase({
@@ -86,6 +93,7 @@ export async function exportKeyPair({
  * @param options {KeyDocument} The serialized key pair.
  * @param [options.id] {string} The key id.
  * @param [options.controller] {string} The key controller.
+ * @param [options.revoked] {string} The timestamp of when the key was revoked.
  * @param [options.secretKeyMultibase] {string} The multibase secret key seed.
  * @param options.publicKeyMultibase {string} The multibase public key.
  * @returns {Promise<ImportedKeyPair>} The imported key pair.
@@ -93,6 +101,7 @@ export async function exportKeyPair({
 export async function importKeyPair({
   id,
   controller,
+  revoked,
   secretKeyMultibase,
   publicKeyMultibase
 }: KeyDocument): Promise<ImportedKeyPair> {
@@ -101,6 +110,9 @@ export async function importKeyPair({
   }
 
   const keyPair = { id, controller } as ImportedKeyPair
+  if (revoked !== undefined) {
+    keyPair.revoked = revoked
+  }
 
   // import public key
   if (!(
@@ -152,6 +164,7 @@ export async function importKeyPair({
       keyData: secretMultikey.subarray(2),
       algorithm
     })
+    await assertKeyPairMatch(keyPair as Required<ImportedKeyPair>)
   }
 
   return keyPair
@@ -176,7 +189,8 @@ export function assertMldsaJwk(
 }
 
 /**
- * Imports the public key of a JWK.
+ * Imports the public key of a JWK. If the JWK has only `priv`, the public key
+ * is derived from the seed.
  *
  * @param options {object}
  * @param options.jwk {MldsaJwk} The JWK with the "AKP" key type.
@@ -188,9 +202,20 @@ export async function publicKeyFromJwk({
   jwk: MldsaJwk
 }): Promise<MldsaPublicKey> {
   assertMldsaJwk(jwk)
+  if (!jwk.pub) {
+    if (jwk.priv === undefined) {
+      throw new TypeError('JWK missing "pub" field.')
+    }
+    const secretKey = (await importKey({
+      format: 'jwk',
+      keyData: jwk,
+      algorithm: jwk.alg
+    })) as MldsaSecretKey
+    return publicKeyFromSecretKey({ secretKey })
+  }
   return importKey({
     format: 'raw-public',
-    keyData: base64url.decode(jwk.pub as string),
+    keyData: base64url.decode(jwk.pub),
     algorithm: jwk.alg
   })
 }

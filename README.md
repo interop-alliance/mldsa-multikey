@@ -211,7 +211,7 @@ storage, use `.from()`:
 ```js
 const serializedKeyPair = { ... };
 
-const keyPair = await MldsaMultikey.from(serializedKeyPair);
+const keyPair = await MldsaMultikey.from({key: serializedKeyPair});
 ```
 
 ### Exporting the public key only
