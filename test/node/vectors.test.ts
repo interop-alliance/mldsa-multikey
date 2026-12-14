@@ -200,7 +200,7 @@ async function expectKeyGeneration({
   expect(exported.secretKey).toEqual(seed)
 
   const data = new TextEncoder().encode('known-answer test')
-  const signature = await keyPair.signer().sign({ data })
+  const signature = await keyPair.didKeySigner().sign({ data })
   await expectVerification({
     algorithm,
     publicKey,

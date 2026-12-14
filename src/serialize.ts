@@ -9,13 +9,14 @@ import {
 } from './constants.js'
 import { base64url } from './baseX.js'
 import { importKey } from './mldsa.js'
+import type { IMultikeyDocument } from '@interop/data-integrity-core'
 import type {
   ImportedKeyPair,
+  KeyDocument,
   MldsaAlgorithm,
   MldsaJwk,
   MldsaPublicKey,
-  MldsaSecretKey,
-  SerializedMultikey
+  MldsaSecretKey
 } from './types.js'
 import {
   findAlgorithmByHeader,
@@ -32,7 +33,7 @@ import {
  * @param [options.secretKey] {boolean} Whether to include the secret key.
  * @param [options.publicKey] {boolean} Whether to include the public key.
  * @param [options.includeContext] {boolean} Whether to include `@context`.
- * @returns {Promise<SerializedMultikey>} The serialized key pair.
+ * @returns {Promise<IMultikeyDocument>} The serialized key pair.
  */
 export async function exportKeyPair({
   keyPair,
@@ -44,14 +45,14 @@ export async function exportKeyPair({
   secretKey?: boolean
   publicKey?: boolean
   includeContext?: boolean
-}): Promise<SerializedMultikey> {
+}): Promise<IMultikeyDocument> {
   if (!(publicKey || secretKey)) {
     throw new TypeError(
       'Export requires specifying either "publicKey" or "secretKey".'
     )
   }
 
-  const exported: SerializedMultikey = {}
+  const exported: KeyDocument = {}
   if (includeContext) {
     exported['@context'] = MULTIKEY_CONTEXT_V1_URL
   }
@@ -71,13 +72,14 @@ export async function exportKeyPair({
     })
   }
 
-  return exported
+  // callers request the public key by default, so `publicKeyMultibase` is set
+  return exported as IMultikeyDocument
 }
 
 /**
  * Imports a key pair from a serialized Multikey.
  *
- * @param options {SerializedMultikey} The serialized key pair.
+ * @param options {KeyDocument} The serialized key pair.
  * @param [options.id] {string} The key id.
  * @param [options.controller] {string} The key controller.
  * @param [options.secretKeyMultibase] {string} The multibase secret key seed.
@@ -89,7 +91,7 @@ export async function importKeyPair({
   controller,
   secretKeyMultibase,
   publicKeyMultibase
-}: SerializedMultikey): Promise<ImportedKeyPair> {
+}: KeyDocument): Promise<ImportedKeyPair> {
   if (!publicKeyMultibase) {
     throw new TypeError('The "publicKeyMultibase" property is required.')
   }

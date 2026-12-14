@@ -5,12 +5,11 @@ import { base58, base64urlnopad as base64url } from '@scure/base'
 import { beforeAll, expect, it } from 'vitest'
 import * as MldsaMultikey from '../../src/index.js'
 import type {
-  MldsaAlgorithm,
-  MldsaKeyPair,
-  SerializedMultikey,
-  Signer,
-  Verifier
-} from '../../src/index.js'
+  IMultikeyPair,
+  ISigner,
+  IVerifier
+} from '@interop/data-integrity-core'
+import type { MldsaAlgorithm, MldsaKeyPair } from '../../src/index.js'
 import { exportKeyPair } from '../../src/serialize.js'
 import { sha256 } from '@noble/hashes/sha2.js'
 import { stringToUint8Array } from './text-encoder.js'
@@ -20,10 +19,10 @@ export function testSignVerify({
   serializedKeyPair
 }: {
   id: string
-  serializedKeyPair: SerializedMultikey
+  serializedKeyPair: IMultikeyPair
 }) {
-  let signer: Signer
-  let verifier: Verifier
+  let signer: ISigner
+  let verifier: IVerifier
   beforeAll(async function () {
     const keyPair = await MldsaMultikey.from({
       key: {
@@ -74,7 +73,7 @@ export function testAlgorithm({
   serializedKeyPair,
   keyType
 }: {
-  serializedKeyPair: SerializedMultikey
+  serializedKeyPair: IMultikeyPair
   keyType: MldsaAlgorithm
 }) {
   it('signer() instance should export proper algorithm', async () => {
@@ -155,10 +154,10 @@ export function testExport({ keyType }: { keyType: MldsaAlgorithm }) {
       controller: 'did:example:1234',
       algorithm: keyType
     })
-    const keyPairExported = await keyPair.export({
+    const keyPairExported = (await keyPair.export({
       publicKey: true,
       secretKey: true
-    })
+    })) as IMultikeyPair
 
     const expectedProperties = [
       'id',
@@ -245,7 +244,7 @@ export function testFrom({
   serializedKeyPair,
   id
 }: {
-  serializedKeyPair: SerializedMultikey
+  serializedKeyPair: IMultikeyPair
   id: string
 }) {
   it('should auto-set key.id based on controller', async () => {
@@ -280,7 +279,7 @@ export function testFrom({
     const keyPairImported = await MldsaMultikey.from({
       key: {
         ...keyPairExported,
-        '@context': [{}, keyPairExported['@context']]
+        '@context': [{}, keyPairExported['@context'] as string]
       }
     })
 

@@ -2,6 +2,15 @@
  * Copyright (c) 2023-2026 Digital Bazaar, Inc.
  */
 
+import type {
+  AbstractKeyPair,
+  ILDContext,
+  IMultikeyDocument,
+  IPublicJWK,
+  ISigner,
+  ISecretJWK
+} from '@interop/data-integrity-core'
+
 /**
  * Name of an ML-DSA parameter set.
  */
@@ -42,15 +51,22 @@ export type MldsaJwk = {
 } & ({ pub: string; priv?: string } | { pub?: string; priv: string })
 
 /**
- * The JSON Multikey serialization of a key pair.
+ * A permissive, internal shape for a key document. Every field is optional, so
+ * it can hold a partially built export or a key document that awaits
+ * validation. It is not part of the public API. Consumers should use the strict
+ * `IMultikeyDocument`, `IPublicMultikey` or `IMultikeyPair` types from
+ * `@interop/data-integrity-core`.
  */
-export interface SerializedMultikey {
-  '@context'?: unknown
+export interface KeyDocument {
+  '@context'?: ILDContext
   id?: string
   type?: string
   controller?: string
+  revoked?: string
   publicKeyMultibase?: string
   secretKeyMultibase?: string
+  // present on `JsonWebKey` documents; the import path checks for an AKP JWK
+  publicKeyJwk?: IPublicJWK | ISecretJWK | MldsaJwk
 }
 
 /**
@@ -82,38 +98,26 @@ export interface KeyPairExportOptions {
 }
 
 /**
- * An object that signs data with a secret key.
+ * A key pair augmented with metadata and utilities. It extends the shared
+ * `AbstractKeyPair` contract from `@interop/data-integrity-core` with the
+ * in-memory ML-DSA key material. The plain objects this library builds satisfy
+ * that contract structurally.
  */
-export interface Signer {
-  algorithm: MldsaAlgorithm
-  id?: string
-  sign(options: { data: Uint8Array }): Promise<Uint8Array>
-}
-
-/**
- * An object that verifies signatures with a public key.
- */
-export interface Verifier {
-  algorithm: MldsaAlgorithm
-  id?: string
-  verify(options: { data: Uint8Array; signature: Uint8Array }): Promise<boolean>
-}
-
-/**
- * A key pair augmented with metadata and utilities.
- */
-export interface MldsaKeyPair extends ImportedKeyPair {
+export interface MldsaKeyPair extends AbstractKeyPair, ImportedKeyPair {
   publicKeyMultibase: string
   secretKeyMultibase?: string
-  export(options: KeyPairExportOptions & { raw: true }): Promise<RawKeyExport>
   export(
     options?: KeyPairExportOptions & { raw?: false }
-  ): Promise<SerializedMultikey>
+  ): Promise<IMultikeyDocument>
+  export(options: KeyPairExportOptions & { raw: true }): Promise<RawKeyExport>
   export(
     options: KeyPairExportOptions
-  ): Promise<RawKeyExport | SerializedMultikey>
-  signer(): Signer
-  verifier(): Verifier
+  ): Promise<RawKeyExport | IMultikeyDocument>
+  /**
+   * Returns a signer identified under the key's own `did:key`. The signer's
+   * `id` is `did:key:<publicKeyMultibase>#vm`. The key pair is not modified.
+   */
+  didKeySigner(): ISigner
   deriveSecret(options?: {
     publicKey?: unknown
     remotePublicKey?: unknown
