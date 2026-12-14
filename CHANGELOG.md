@@ -1,5 +1,15 @@
 # @interop/mldsa-multikey ChangeLog
 
+## 2.4.0 - TBD
+
+### Added
+
+- Export `MldsaKeyPairClass`, the suite contract a did:key driver registers
+  (`multibaseHeaders`, `from()` and `generate()`). Its headers are `ukC`, `ukS`
+  and `uki`, for ML-DSA-44, ML-DSA-65 and ML-DSA-87.
+- Every `MldsaKeyPair` has a `didKeyFragment` property, `'vm'`. It is the
+  fragment of the key's verification method id under its own did:key.
+
 ## 2.3.0 - 2026-12-13
 
 ### Added

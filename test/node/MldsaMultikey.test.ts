@@ -23,6 +23,34 @@ describe('MldsaMultikey', () => {
     })
   })
 
+  describe('MldsaKeyPairClass', () => {
+    const { MldsaKeyPairClass } = MldsaMultikey
+
+    it('should list the multibase header of each parameter set', async () => {
+      const algorithms = ['ML-DSA-44', 'ML-DSA-65', 'ML-DSA-87'] as const
+      for (const [index, algorithm] of algorithms.entries()) {
+        const keyPair = await MldsaKeyPairClass.generate({ algorithm })
+        const header = MldsaKeyPairClass.multibaseHeaders[index] as string
+        expect(keyPair.publicKeyMultibase.startsWith(header)).toBe(true)
+      }
+    })
+
+    it('should import a public key from a publicKeyMultibase', async () => {
+      const { publicKeyMultibase } = await MldsaMultikey.generate()
+      const keyPair = await MldsaKeyPairClass.from({ publicKeyMultibase })
+      expect(keyPair.publicKeyMultibase).toBe(publicKeyMultibase)
+      expect(keyPair.secretKey).toBeUndefined()
+    })
+
+    it('should declare the did:key fragment on a key pair', async () => {
+      const keyPair = await MldsaKeyPairClass.generate()
+      expect(keyPair.didKeyFragment).toBe('vm')
+      expect(keyPair.didKeySigner().id).toBe(
+        `did:key:${keyPair.publicKeyMultibase}#vm`
+      )
+    })
+  })
+
   describe('generate() from a seed', () => {
     const algorithms = Object.values(MldsaMultikey.ALGORITHM)
 

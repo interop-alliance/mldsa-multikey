@@ -60,6 +60,12 @@ export {
  */
 const DID_KEY_PREFIX = 'did:key:'
 
+/**
+ * The fragment of the verification method id of an ML-DSA did:key. The did:key
+ * already holds the whole public key, so the fragment does not repeat it.
+ */
+const DID_KEY_FRAGMENT = 'vm'
+
 export type {
   ImportedKeyPair,
   KeyPairExportOptions,
@@ -154,6 +160,34 @@ export async function from({
 
   _assertMultikey(multikey)
   return _createKeyPairInterface({ keyPair: multikey })
+}
+
+/**
+ * The key pair suite contract that a did:key driver registers, such as with
+ * `use({ keyPairClass })` of `@interop/did-method-key`. It covers all three
+ * ML-DSA parameter sets.
+ */
+export const MldsaKeyPairClass = {
+  // The base64url multibase prefixes of the ML-DSA-44, ML-DSA-65 and ML-DSA-87
+  // public keys, in that order. The two multicodec header bytes fix only the
+  // first two base64url characters after the `u`.
+  multibaseHeaders: ['ukC', 'ukS', 'uki'],
+  /**
+   * Imports a public key pair from a `publicKeyMultibase` value.
+   *
+   * @param options {object}
+   * @param options.publicKeyMultibase {string} The multibase-encoded Multikey
+   *   public key.
+   * @returns {Promise<MldsaKeyPair>} The imported key pair.
+   */
+  async from({
+    publicKeyMultibase
+  }: {
+    publicKeyMultibase: string
+  }): Promise<MldsaKeyPair> {
+    return from({ key: { publicKeyMultibase } })
+  },
+  generate
 }
 
 /**
@@ -311,7 +345,7 @@ function _deriveKeyId({
   publicKeyMultibase: string
 }): string {
   if (_isOwnDidKey({ controller, publicKeyMultibase })) {
-    return `${controller}#vm`
+    return `${controller}#${DID_KEY_FRAGMENT}`
   }
   return `${controller}#${publicKeyMultibaseToKeyId({ publicKeyMultibase })}`
 }
@@ -392,6 +426,7 @@ async function _createKeyPairInterface({
     publicKeyMultibase: publicKeyToMultibase({ key: keyPair.publicKey }),
     secretSeedMultibase:
       keyPair.secretKey && secretKeyToMultibase({ key: keyPair.secretKey }),
+    didKeyFragment: DID_KEY_FRAGMENT,
     export: exportFn,
     signer() {
       const { id, secretKey } = keyPair
@@ -403,7 +438,7 @@ async function _createKeyPairInterface({
     // signs as the key's own did:key, whatever `id` the key pair carries
     didKeySigner() {
       const { secretKey } = keyPair
-      const id = `did:key:${keyPairInterface.publicKeyMultibase}#vm`
+      const id = `${DID_KEY_PREFIX}${keyPairInterface.publicKeyMultibase}#${DID_KEY_FRAGMENT}`
       return createSigner({ id, secretKey })
     },
     verifier() {

@@ -349,6 +349,34 @@ const valid = await verify({ data, signature })
 // true
 ```
 
+### Using with a did:key driver
+
+`MldsaKeyPairClass` is the suite contract that a did:key driver registers. Its
+`multibaseHeaders` are `ukC`, `ukS` and `uki`, the base64url prefixes of
+ML-DSA-44, ML-DSA-65 and ML-DSA-87 public keys. Its `from()` imports a
+public-only key pair from a `publicKeyMultibase`, and its `generate` is
+`generate()`.
+
+```js
+import { driver } from '@interop/did-method-key'
+import { MldsaKeyPairClass } from '@interop/mldsa-multikey'
+
+const didKeyDriver = driver()
+didKeyDriver.use({ keyPairClass: MldsaKeyPairClass })
+
+const { didDocument } = await didKeyDriver.generate({
+  algorithm: 'ML-DSA-65'
+})
+
+const did = didDocument.id
+// 'did:key:uk...'
+const resolved = await didKeyDriver.get({ did })
+```
+
+Every key pair has a `didKeyFragment` property, `'vm'`. The driver reads it to
+build the verification method id `<did>#vm`, in place of the long key
+fingerprint.
+
 ### Test vectors
 
 The test suite checks the library against third-party vectors: NIST ACVP key

@@ -111,6 +111,11 @@ export interface KeyPairExportOptions {
 export interface MldsaKeyPair extends AbstractKeyPair, ImportedKeyPair {
   publicKeyMultibase: string
   secretSeedMultibase?: string
+  /**
+   * The fragment of the key's verification method id under its own `did:key`,
+   * which is `vm`. A did:key driver reads it to build the DID document.
+   */
+  didKeyFragment: string
   export(
     options?: KeyPairExportOptions & { raw?: false }
   ): Promise<IMultikeyDocument>
