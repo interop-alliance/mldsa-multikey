@@ -38,7 +38,7 @@ jobs:
         run: pnpm run test:node
 
       - name: Install Playwright browsers
-        run: pnpm exec playwright install --with-deps chromium
+        run: pnpm exec playwright install --with-deps chromium firefox
 
       - name: Test (Browser)
         run: pnpm run test:browser

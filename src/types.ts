@@ -12,11 +12,10 @@ export interface MldsaPublicKey {
   _keyBytes: Uint8Array
 }
 
-// in-memory secret key (expanded key bytes plus the 32-byte seed)
+// in-memory secret key (the 32-byte seed)
 export interface MldsaSecretKey {
   type: 'private'
   algorithm: MldsaAlgorithm
-  _keyBytes: Uint8Array
   _seedBytes: Uint8Array
 }
 

@@ -221,14 +221,20 @@ export function testExport({ keyType }: { keyType: MldsaAlgorithm }) {
 
   it('should export raw secret key', async () => {
     const keyPair = await MldsaMultikey.generate({ algorithm: keyType })
-    // raw export always returns the expanded secret key bytes
-    const EXPANDED_SECRET_KEY_LENGTHS: Record<MldsaAlgorithm, number> = {
-      'ML-DSA-44': 2560,
-      'ML-DSA-65': 4032,
-      'ML-DSA-87': 4896
-    }
-    const { secretKey } = await keyPair.export({ secretKey: true, raw: true })
-    expect(secretKey?.length).toBe(EXPANDED_SECRET_KEY_LENGTHS[keyType])
+    // raw export returns the 32-byte seed
+    const { publicKey, secretKey } = await keyPair.export({
+      publicKey: true,
+      secretKey: true,
+      raw: true
+    })
+    expect(secretKey?.length).toBe(32)
+    // the seed round-trips through `fromRaw()`
+    const imported = await MldsaMultikey.fromRaw({
+      algorithm: keyType,
+      publicKey: publicKey as Uint8Array,
+      secretKey
+    })
+    expect(imported.secretKeyMultibase).toBe(keyPair.secretKeyMultibase)
   })
 }
 

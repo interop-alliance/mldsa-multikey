@@ -19,8 +19,13 @@
     }
   },
   "module": "./dist/index.js",
-  "browser": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "browser": {
+    "./dist/crypto.js": "./dist/crypto-browser.js"
+  },
+  "react-native": {
+    "./dist/crypto.js": "./dist/crypto-reactnative.js"
+  },
   "sideEffects": false,
   "files": [
     "dist",
@@ -32,6 +37,14 @@
     "@noble/hashes": "^2.5.0",
     "@noble/post-quantum": "^0.8.0",
     "@scure/base": "^2.5.1"
+  },
+  "peerDependencies": {
+    "react-native-get-random-values": ">=1.8.0"
+  },
+  "peerDependenciesMeta": {
+    "react-native-get-random-values": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

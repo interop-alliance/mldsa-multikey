@@ -49,6 +49,45 @@ https://www.npmjs.com/package/@interop/mldsa-multikey
 npm install @interop/mldsa-multikey
 ```
 
+### Platform support
+
+The library is isomorphic. The ML-DSA implementation is selected per platform
+through the `browser` and `react-native` fields in `package.json`:
+
+- Node.js uses the JavaScript implementation from [`@noble/post-quantum`][].
+- Browsers use the native WebCrypto ML-DSA implementation when one is available
+  (Chrome, Edge and other Chromium browsers, version 160 and later). Other
+  browsers load the JavaScript implementation on demand.
+- React Native uses the JavaScript implementation.
+
+Signatures and keys are interoperable across all three.
+
+[`@noble/post-quantum`]: https://github.com/paulmillr/noble-post-quantum
+
+### React Native
+
+The library uses the Web Crypto `crypto.getRandomValues()` API to generate key
+material and signing randomness, which React Native does not provide natively.
+Consumers must install the [`react-native-get-random-values`][] polyfill and
+import it once, before any `@interop/mldsa-multikey` code runs (typically at the
+very top of your app entry, e.g. `index.js`):
+
+```sh
+npm install react-native-get-random-values
+```
+
+```js
+// must be the first import in your app entry
+import 'react-native-get-random-values'
+```
+
+It is declared as an optional `peerDependency`.
+
+[`react-native-get-random-values`]:
+  https://github.com/LinusU/react-native-get-random-values
+
+### Development
+
 To install locally (for development):
 
 ```sh
@@ -166,4 +205,5 @@ Bazaar: support@digitalbazaar.com
 
 ## License
 
-[New BSD License (3-clause)](LICENSE) © 2026 Digital Bazaar, Typescript conversion by Interop Alliance.
+[New BSD License (3-clause)](LICENSE) © 2026 Digital Bazaar, Typescript
+conversion by Interop Alliance.

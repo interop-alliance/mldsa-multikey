@@ -25,7 +25,7 @@ export function createSigner({
     algorithm,
     id,
     async sign({ data }: { data: Uint8Array } = {} as never) {
-      return new Uint8Array(sign({ secretKey, data }))
+      return sign({ secretKey, data })
     }
   }
 }
