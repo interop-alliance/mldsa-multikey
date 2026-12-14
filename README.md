@@ -31,6 +31,31 @@ See also (related specs):
 
 - [Verifiable Credential Data Integrity](https://www.w3.org/TR/vc-data-integrity-1.1/)
 
+### Differences from upstream
+
+This library is a fork of
+[`@digitalbazaar/mldsa-multikey`](https://github.com/digitalbazaar/mldsa-multikey)
+`1.0.0`. It differs from upstream in these ways:
+
+- Converted to TypeScript, and publishes type declarations.
+- Updated to the latest `@noble/post-quantum` and `@noble/hashes`. Base58 and
+  base64url encoding now come from `@scure/base`.
+- Uses native WebCrypto ML-DSA in browsers that support it, and adds React
+  Native support. See [Platform support](#platform-support).
+- Tested against vectors from NIST ACVP, Project Wycheproof, RFC 9881, RFC 9964
+  and OpenSSL. See [Test vectors](#test-vectors).
+- Shares its key pair, signer and verifier types with
+  [`@interop/data-integrity-core`](https://github.com/interop-alliance/data-integrity-core).
+  `MldsaKeyPair` gains `fingerprint()`, `verifyFingerprint()` and
+  `didKeySigner()`.
+- Secret key objects hold only the 32-byte seed. A raw secret key export returns
+  that seed, which `fromRaw()` accepts.
+- A key whose `controller` is its own did:key gets an `id` with the `#vm`
+  fragment.
+- Rejects public keys of the wrong length for their parameter set on import.
+- Exports the `ALGORITHM` constant with the supported parameter set names.
+- Requires Node.js 24 or later.
+
 ## Security
 
 As with most security- and cryptography-related tools, the overall security of
